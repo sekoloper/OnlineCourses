@@ -31,3 +31,4 @@
 /home/semyon/RiderProjects/OnlineCourses/CourseService/obj/Debug/net10.0/CourseService.pdb
 /home/semyon/RiderProjects/OnlineCourses/CourseService/obj/Debug/net10.0/CourseService.genruntimeconfig.cache
 /home/semyon/RiderProjects/OnlineCourses/CourseService/obj/Debug/net10.0/ref/CourseService.dll
+/home/semyon/RiderProjects/OnlineCourses/CourseService/obj/Debug/net10.0/CourseService.sourcelink.json
