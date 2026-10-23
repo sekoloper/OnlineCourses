@@ -9,3 +9,8 @@ Accept: application/json
 
 GET {{CourseService_HostAddress}}/api/Courses/8ce97644-5a4f-482b-8ff8-76789541bf2b
 Accept: application/json
+
+###
+
+POST{{CourseService_HostAddress}}/api/Courses/f9e92cf7-6e39-4869-8834-16f808c4d5ae/copy
+Accept: application/json

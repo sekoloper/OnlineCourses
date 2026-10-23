@@ -1,6 +1,6 @@
 namespace CourseService.Courses;
 
-public class Course
+public class Course : IPrototype<Course>
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Title { get; set; } = string.Empty;
@@ -13,4 +13,18 @@ public class Course
 
     public List<Material> Materials { get; set; } = new();
     public List<Assignment> Assignments { get; set; } = new();
+
+    public Course Clone()
+    {
+        return new Course
+        {
+            Title = Title + " (копия)",
+            Description = Description,
+            Topic = Topic,
+            TeacherId = TeacherId,
+            PassingScore = PassingScore,
+            Materials = Materials.Select(x => x.Clone()).ToList(),
+            Assignments = Assignments.Select(x => x.Clone()).ToList()
+        };
+    }
 }

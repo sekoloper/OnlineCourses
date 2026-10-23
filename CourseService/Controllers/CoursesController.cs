@@ -19,4 +19,14 @@ public class CoursesController : ControllerBase
         var course = _repo.GetById(id);
         return course is null ? NotFound() : Ok(course);
     }
+
+    [HttpPost("{id:guid}/copy")]
+    public IActionResult CloneById(Guid id)
+    {
+        var course = _repo.GetById(id);
+        if (course is null) return NotFound();
+        
+        var copy = _repo.Add(course.Clone());
+        return CreatedAtAction(nameof(GetById), new { id = copy.Id }, copy);
+    }
 }
