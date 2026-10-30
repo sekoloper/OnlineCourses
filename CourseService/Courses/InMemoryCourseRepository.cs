@@ -16,8 +16,8 @@ public class InMemoryCourseRepository : ICourseRepository
                 PassingScore = 60,
                 Materials = new List<Material>
                 {
-                    new Material { Title = "Введение", Url = "https://example.com/csharp/intro.mp4"},
-                    new Material { Title = "Типы данных", Url = "https://example.com/csharp/types"},
+                    new VideoMaterial { Title = "Введение", Url = "https://example.com/csharp/intro.mp4"},
+                    new LinkMaterial { Title = "Типы данных", Url = "https://example.com/csharp/types"},
                 },
                 Assignments = new List<Assignment>
                 {
@@ -41,8 +41,8 @@ public class InMemoryCourseRepository : ICourseRepository
                 PassingScore = 60,
                 Materials = new List<Material>
                 {
-                    new Material { Title = "Введение", Url = "https://example.com/cpp/intro.mp4"},
-                    new Material { Title = "Типы данных", Url = "https://example.com/cpp/types"},
+                    new VideoMaterial { Title = "Введение", Url = "https://example.com/cpp/intro.mp4"},
+                    new LinkMaterial { Title = "Типы данных", Url = "https://example.com/cpp/types"},
                 },
                 Assignments = new List<Assignment>
                 {

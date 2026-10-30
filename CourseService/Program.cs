@@ -3,6 +3,7 @@ using CourseService.Courses;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<ICourseRepository, InMemoryCourseRepository>();
+builder.Services.AddSingleton<MaterialFactoryProvider>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();

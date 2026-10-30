@@ -12,5 +12,42 @@ Accept: application/json
 
 ###
 
-POST{{CourseService_HostAddress}}/api/Courses/f9e92cf7-6e39-4869-8834-16f808c4d5ae/copy
+POST {{CourseService_HostAddress}}/api/Courses/f9e92cf7-6e39-4869-8834-16f808c4d5ae/copy
 Accept: application/json
+
+###
+
+POST {{CourseService_HostAddress}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
+Content-Type: application/json
+
+{"type": "link", "title": "Документация", "url": "https://example.com"}
+
+###
+
+POST {{CourseService_HostAddress}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
+Content-Type: application/json
+
+{"type": "audio", "title": "Аудио-запись лекции", "url": "https://example.com/audio.mp3"}
+
+###
+
+POST {{CourseService_HostAddress}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
+Content-Type: application/json
+
+{"type": "video", "title": "Запись лекции 1", "url": "https://example.com/video1.mp4"}
+
+###
+
+POST {{CourseService_HostAddress}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
+Content-Type: application/json
+
+{"type": "video", "title": "Запись лекции 2", "url": "https://example.com/video2.mp3"}
+
+###
+
+POST {{CourseService_HostAddress}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
+Content-Type: application/json
+
+{"type": "photo", "title": "Схема", "url": "https://example.com/photo1.png"}
+
+###
