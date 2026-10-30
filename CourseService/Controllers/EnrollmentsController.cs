@@ -1,0 +1,66 @@
+using CourseService.Courses;
+using CourseService.Enrollments;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CourseService.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class EnrollmentsController : ControllerBase
+{
+    private readonly ICourseRepository _courseRepo;
+    private readonly IEnrollmentRepository _enrollmentRepo;
+
+    public EnrollmentsController(
+                    ICourseRepository courseRepo, 
+                    IEnrollmentRepository enrollmentRepo
+                    )
+    {
+        _courseRepo = courseRepo;
+        _enrollmentRepo = enrollmentRepo;
+    }
+    
+    [HttpGet("{id:guid}")]
+    public IActionResult GetById(Guid id)
+    {
+        var enrollment = _enrollmentRepo.GetById(id);
+        return enrollment is null ? NotFound() : Ok(enrollment);
+    }
+    
+    [HttpPost]
+    public IActionResult Enroll(CreateEnrollmentRequest request)
+    {
+        var course = _courseRepo.GetById(request.CourseId);
+        var existing = _enrollmentRepo.Find(request.StudentId, request.CourseId);
+
+        var context = new EnrollmentContext
+        {
+                        StudentId = request.StudentId,
+                        Course = course,
+                        ExistingEnrollment = existing
+        };
+
+        var first = new CourseExistsHandler();
+        first.SetNext(new CourseNotFinishedHandler())
+                        .SetNext(new NotAlreadyEnrolledHandler());
+
+        try
+        {
+            first.Handle(context);
+
+
+            var enrollment = new Enrollment()
+            {
+                            StudentId = request.StudentId,
+                            CourseId = request.CourseId,
+            };
+            
+            _enrollmentRepo.Add(enrollment);
+            return CreatedAtAction(nameof(GetById),  new { id = enrollment.Id }, enrollment);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+}

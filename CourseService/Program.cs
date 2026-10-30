@@ -1,4 +1,5 @@
 using CourseService.Courses;
+using CourseService.Enrollments;
 using CourseService.Grading;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,6 +12,7 @@ builder.Services.AddSingleton<ICourseRepository>(sp =>
 
 builder.Services.AddSingleton<MaterialFactoryProvider>();
 builder.Services.AddSingleton<GradeStrategyProvider>();
+builder.Services.AddSingleton<IEnrollmentRepository, InMemoryEnrollmentRepository>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();

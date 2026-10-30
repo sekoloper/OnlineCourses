@@ -56,3 +56,22 @@ POST {{host}}/api/Courses/12365af5-7147-437e-9bdc-ce6eb4efbf78/evaluate
 Content-Type: application/json
 
 { "strategy": "dropLowest", "grades": [10, 80, 80] }
+
+### Первая запись, ждём 201
+POST {{host}}/api/Enrollments
+Content-Type: application/json
+
+{ "courseId": "58ae1196-1703-4f29-ad53-a3b724e0e831", "studentId": "11111111-1111-1111-1111-111111111111" }
+
+### Повтор того же запроса
+
+POST {{host}}/api/Enrollments
+Content-Type: application/json
+
+{ "courseId": "58ae1196-1703-4f29-ad53-a3b724e0e831", "studentId": "11111111-1111-1111-1111-111111111111" }
+
+### Несуществующий курс
+POST {{host}}/api/Enrollments
+Content-Type: application/json
+
+{ "courseId": "00000000-0000-0000-0000-000000000001", "studentId": "11111111-1111-1111-1111-111111111111" }
