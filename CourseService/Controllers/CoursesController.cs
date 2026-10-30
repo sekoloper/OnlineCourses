@@ -1,4 +1,5 @@
 using CourseService.Courses;
+using CourseService.Grading;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CourseService.Controllers;
@@ -9,10 +10,16 @@ public class CoursesController : ControllerBase
 {
     private readonly ICourseRepository _repo;
     private readonly MaterialFactoryProvider _factoryProvider;
-    public CoursesController(ICourseRepository repo, MaterialFactoryProvider factoryProvider)
+    private readonly GradeStrategyProvider _strategyProvider;
+    public CoursesController(
+                    ICourseRepository repo, 
+                    MaterialFactoryProvider factoryProvider,
+                    GradeStrategyProvider strategyProvider
+                    )
     {
         _repo = repo;
         _factoryProvider = factoryProvider;
+        _strategyProvider = strategyProvider;
     }
 
     [HttpGet]
@@ -48,6 +55,30 @@ public class CoursesController : ControllerBase
             course.Materials.Add(material);
             return CreatedAtAction(nameof(GetById), new { id = course.Id }, material);
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    [HttpPost("{id:guid}/evaluate")]
+    public IActionResult EvaluateById(Guid id, EvaluateRequest request)
+    {
+        var course = _repo.GetById(id);
+        if (course is null) return NotFound();
+
+        try
+        {
+            var strategy = _strategyProvider.GetStrategy(request.Strategy);
+            decimal finalGrade = strategy.Calculate(request.Grades);
+            return Ok(new
+            {
+                            finalGrade = Math.Round(finalGrade, 2),
+                            passingScore = course.PassingScore,
+                            passed = finalGrade >= course.PassingScore
+            });
+        }
+        
         catch (ArgumentException ex)
         {
             return BadRequest(ex.Message);

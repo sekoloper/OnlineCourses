@@ -1,4 +1,5 @@
 using CourseService.Courses;
+using CourseService.Grading;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +10,7 @@ builder.Services.AddSingleton<ICourseRepository>(sp =>
                                 sp.GetRequiredService<ILogger<LoggingCourseRepository>>()));
 
 builder.Services.AddSingleton<MaterialFactoryProvider>();
+builder.Services.AddSingleton<GradeStrategyProvider>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();

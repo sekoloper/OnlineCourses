@@ -1,53 +1,58 @@
-@CourseService_HostAddress = http://localhost:5112
+@host = http://localhost:5112
 
 ###
 
-GET {{CourseService_HostAddress}}/api/courses
+GET {{host}}/api/courses
 Accept: application/json
 
 ###
 
-GET {{CourseService_HostAddress}}/api/Courses/8ce97644-5a4f-482b-8ff8-76789541bf2b
+GET {{host}}/api/Courses/8ce97644-5a4f-482b-8ff8-76789541bf2b
 Accept: application/json
 
 ###
 
-POST {{CourseService_HostAddress}}/api/Courses/f9e92cf7-6e39-4869-8834-16f808c4d5ae/copy
+POST {{host}}/api/Courses/f9e92cf7-6e39-4869-8834-16f808c4d5ae/copy
 Accept: application/json
 
 ###
 
-POST {{CourseService_HostAddress}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
+POST {{host}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
 Content-Type: application/json
 
 {"type": "link", "title": "Документация", "url": "https://example.com"}
 
 ###
 
-POST {{CourseService_HostAddress}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
+POST {{host}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
 Content-Type: application/json
 
 {"type": "audio", "title": "Аудио-запись лекции", "url": "https://example.com/audio.mp3"}
 
 ###
 
-POST {{CourseService_HostAddress}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
+POST {{host}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
 Content-Type: application/json
 
 {"type": "video", "title": "Запись лекции 1", "url": "https://example.com/video1.mp4"}
 
 ###
 
-POST {{CourseService_HostAddress}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
+POST {{host}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
 Content-Type: application/json
 
 {"type": "video", "title": "Запись лекции 2", "url": "https://example.com/video2.mp3"}
 
 ###
 
-POST {{CourseService_HostAddress}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
+POST {{host}}/api/Courses/4539a4a8-32cf-4894-bba3-bb6cc1845169/materials
 Content-Type: application/json
 
 {"type": "photo", "title": "Схема", "url": "https://example.com/photo1.png"}
 
 ###
+
+POST {{host}}/api/Courses/12365af5-7147-437e-9bdc-ce6eb4efbf78/evaluate
+Content-Type: application/json
+
+{ "strategy": "dropLowest", "grades": [10, 80, 80] }
