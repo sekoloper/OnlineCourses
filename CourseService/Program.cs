@@ -2,7 +2,12 @@ using CourseService.Courses;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton<ICourseRepository, InMemoryCourseRepository>();
+builder.Services.AddSingleton<InMemoryCourseRepository>();
+builder.Services.AddSingleton<ICourseRepository>(sp => 
+                new LoggingCourseRepository(
+                                sp.GetRequiredService<InMemoryCourseRepository>(),
+                                sp.GetRequiredService<ILogger<LoggingCourseRepository>>()));
+
 builder.Services.AddSingleton<MaterialFactoryProvider>();
 
 builder.Services.AddControllers();
