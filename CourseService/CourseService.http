@@ -61,7 +61,7 @@ Content-Type: application/json
 POST {{host}}/api/Enrollments
 Content-Type: application/json
 
-{ "courseId": "fabc1cf9-61f0-4189-8941-5ec7c4be9f58", "studentId": "11111111-1111-1111-1111-111111111112" }
+{ "courseId": "5487f50f-6f96-4a80-9f6e-6436c5650cea", "studentId": "11111111-1111-1111-1111-111111111111" }
 
 ### Повтор того же запроса
 
@@ -79,3 +79,13 @@ Content-Type: application/json
 ###
 POST {{host}}/api/Enrollments/2fc69e7d-933d-4b3d-afa0-6290d55e84a2/fail
 Content-Type: application/json
+
+###
+
+GET {{host}}/api/Courses/5487f50f-6f96-4a80-9f6e-6436c5650cea/content?studentId=11111111-1111-1111-1111-111111111111
+Accept: application/json
+
+###
+
+GET {{host}}/api/Courses/5487f50f-6f96-4a80-9f6e-6436c5650cea/content?studentId=11111111-1111-1111-1111-111111111112
+Accept: application/json

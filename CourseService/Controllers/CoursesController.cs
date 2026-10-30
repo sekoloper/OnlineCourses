@@ -11,15 +11,18 @@ public class CoursesController : ControllerBase
     private readonly ICourseRepository _repo;
     private readonly MaterialFactoryProvider _factoryProvider;
     private readonly GradeStrategyProvider _strategyProvider;
+    private readonly ICourseContentProvider _contentProvider;
     public CoursesController(
                     ICourseRepository repo, 
                     MaterialFactoryProvider factoryProvider,
-                    GradeStrategyProvider strategyProvider
+                    GradeStrategyProvider strategyProvider,
+                    ICourseContentProvider  contentProvider
                     )
     {
         _repo = repo;
         _factoryProvider = factoryProvider;
         _strategyProvider = strategyProvider;
+        _contentProvider = contentProvider;
     }
 
     [HttpGet]
@@ -82,6 +85,23 @@ public class CoursesController : ControllerBase
         catch (ArgumentException ex)
         {
             return BadRequest(ex.Message);
+        }
+    }
+    
+    [HttpGet("{id:guid}/content")]
+    public IActionResult GetContent(Guid id, [FromQuery] Guid studentId)
+    {
+        try
+        {
+            return Ok(_contentProvider.GetMaterials(id, studentId));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
         }
     }
 }

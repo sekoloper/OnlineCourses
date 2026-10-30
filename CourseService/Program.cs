@@ -14,6 +14,12 @@ builder.Services.AddSingleton<MaterialFactoryProvider>();
 builder.Services.AddSingleton<GradeStrategyProvider>();
 builder.Services.AddSingleton<IEnrollmentRepository, InMemoryEnrollmentRepository>();
 
+builder.Services.AddSingleton<CourseContentProvider>();
+builder.Services.AddSingleton<ICourseContentProvider>(sp =>
+                new CourseContentAccessProxy(
+                                sp.GetRequiredService<CourseContentProvider>(),
+                                sp.GetRequiredService<IEnrollmentRepository>()));
+
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
