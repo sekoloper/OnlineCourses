@@ -63,4 +63,55 @@ public class EnrollmentsController : ControllerBase
             return BadRequest(ex.Message);
         }
     }
+    
+    [HttpPost("{id:guid}/start")]
+    public IActionResult Start(Guid id)
+    {
+        var enrollment = _enrollmentRepo.GetById(id);
+        if (enrollment is null) return NotFound();
+
+        try
+        {
+            enrollment.Start();
+            return Ok(enrollment);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
+    }
+    
+    [HttpPost("{id:guid}/complete")]
+    public IActionResult Complete(Guid id)
+    {
+        var enrollment = _enrollmentRepo.GetById(id);
+        if (enrollment is null) return NotFound();
+
+        try
+        {
+            enrollment.Complete();
+            return Ok(enrollment);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
+    }
+    
+    [HttpPost("{id:guid}/fail")]
+    public IActionResult Fail(Guid id)
+    {
+        var enrollment = _enrollmentRepo.GetById(id);
+        if (enrollment is null) return NotFound();
+
+        try
+        {
+            enrollment.Fail();
+            return Ok(enrollment);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
+    }
 }
