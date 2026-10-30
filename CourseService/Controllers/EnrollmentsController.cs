@@ -1,5 +1,6 @@
 using CourseService.Courses;
 using CourseService.Enrollments;
+using CourseService.Grading;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CourseService.Controllers;
@@ -10,14 +11,17 @@ public class EnrollmentsController : ControllerBase
 {
     private readonly ICourseRepository _courseRepo;
     private readonly IEnrollmentRepository _enrollmentRepo;
+    private readonly CourseCompletionFacade _facade;
 
     public EnrollmentsController(
                     ICourseRepository courseRepo, 
-                    IEnrollmentRepository enrollmentRepo
+                    IEnrollmentRepository enrollmentRepo,
+                    CourseCompletionFacade facade
                     )
     {
         _courseRepo = courseRepo;
         _enrollmentRepo = enrollmentRepo;
+        _facade = facade;
     }
     
     [HttpGet("{id:guid}")]
@@ -108,6 +112,27 @@ public class EnrollmentsController : ControllerBase
         {
             enrollment.Fail();
             return Ok(enrollment);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
+    }
+    
+    [HttpPost("{id:guid}/evaluate")]
+    public IActionResult Evaluate(Guid id, EvaluateRequest request)
+    {
+        try
+        {
+            return Ok(_facade.Evaluate(id, request.Strategy, request.Grades));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
         }
         catch (InvalidOperationException ex)
         {

@@ -19,6 +19,7 @@ builder.Services.AddSingleton<ICourseContentProvider>(sp =>
                 new CourseContentAccessProxy(
                                 sp.GetRequiredService<CourseContentProvider>(),
                                 sp.GetRequiredService<IEnrollmentRepository>()));
+builder.Services.AddSingleton<CourseCompletionFacade>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();

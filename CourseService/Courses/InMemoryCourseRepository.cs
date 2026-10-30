@@ -33,6 +33,7 @@ public class InMemoryCourseRepository : ICourseRepository
         
         _courses.Add(new Course
             {
+                Id = Guid.Parse("11111111-aaaa-aaaa-aaaa-111111111111"),
                 Title = "Основы C++",
                 Description = "Базовый курс по языку C++",
                 Topic = "Программирование",
