@@ -1,13 +1,4 @@
 @host = http://localhost:5112
-@courseId = 11111111-aaaa-aaaa-aaaa-111111111111
-@studentId = 11111111-1111-1111-1111-111111111111
-
-###
-
-GET {{host}}/api/courses
-Accept: application/json
-
-###
 
 ### 1. Взять id первого курса из списка
 GET {{host}}/api/Courses
@@ -17,7 +8,7 @@ Accept: application/json
     client.global.set("courseId", response.body[0].id);
 %}
 
-### 2. Записать нового студента (id генерируется заново при каждом запуске)
+### 2. Записать нового студента 
 POST {{host}}/api/Enrollments
 Content-Type: application/json
 
@@ -30,31 +21,31 @@ Content-Type: application/json
 ### 3. Начать курс
 POST {{host}}/api/Enrollments/{{enrollmentId}}/start
 
-### 4. Оценить стратегией average (ждём finalGrade 56.67, passed false, статус inProgress)
+### 4. Оценить стратегией average 
 POST {{host}}/api/Enrollments/{{enrollmentId}}/evaluate
 Content-Type: application/json
 
 { "strategy": "average", "grades": [10, 80, 80] }
 
-### 5. Оценить стратегией dropLowest (ждём 80, passed true, статус completed)
+### 5. Оценить стратегией dropLowest 
 POST {{host}}/api/Enrollments/{{enrollmentId}}/evaluate
 Content-Type: application/json
 
 { "strategy": "dropLowest", "grades": [10, 80, 80] }
 
-### 6. Повторить предыдущий запрос (ждём 409, запись уже завершена)
+### 6. Повторить предыдущий запрос 
 POST {{host}}/api/Enrollments/{{enrollmentId}}/evaluate
 Content-Type: application/json
 
 { "strategy": "dropLowest", "grades": [10, 80, 80] }
 
-### 7. Неизвестная стратегия (ждём 400)
+### 7. Неизвестная стратегия 
 POST {{host}}/api/Enrollments/{{enrollmentId}}/evaluate
 Content-Type: application/json
 
 { "strategy": "median", "grades": [10, 80, 80] }
 
-### 8. Несуществующая запись (ждём 404)
+### 8. Несуществующая запись
 POST {{host}}/api/Enrollments/00000000-0000-0000-0000-000000000001/evaluate
 Content-Type: application/json
 

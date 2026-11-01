@@ -1,6 +1,8 @@
 using CourseService.Courses;
+using CourseService.Data;
 using CourseService.Enrollments;
 using CourseService.Grading;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,6 +22,9 @@ builder.Services.AddSingleton<ICourseContentProvider>(sp =>
                                 sp.GetRequiredService<CourseContentProvider>(),
                                 sp.GetRequiredService<IEnrollmentRepository>()));
 builder.Services.AddSingleton<CourseCompletionFacade>();
+
+builder.Services.AddDbContext<CourseDbContext>(options =>
+                options.UseNpgsql(builder.Configuration.GetConnectionString("CourseDb")));
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
