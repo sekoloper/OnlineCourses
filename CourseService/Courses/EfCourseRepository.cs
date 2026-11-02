@@ -1,0 +1,32 @@
+using CourseService.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace CourseService.Courses;
+
+public class EfCourseRepository : ICourseRepository
+{
+    private readonly CourseDbContext _db;
+    public EfCourseRepository(CourseDbContext context)
+    {
+        _db = context;
+    }
+    
+    public IReadOnlyList<Course> GetAll() =>
+        _db.Courses
+                        .Include(c => c.Materials)
+                        .Include(c => c.Assignments)
+                        .ToList();
+
+    public Course? GetById(Guid id) =>
+        _db.Courses
+                        .Include(c => c.Materials)
+                        .Include(c => c.Assignments)
+                        .FirstOrDefault(c => c.Id == id);
+
+    public Course Add(Course course)
+    {
+        _db.Courses.Add(course);
+        _db.SaveChanges();
+        return course;
+    }
+}

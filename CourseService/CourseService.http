@@ -1,12 +1,9 @@
 @host = http://localhost:5112
+@courseId = 11111111-aaaa-aaaa-aaaa-111111111111
 
-### 1. Взять id первого курса из списка
+### 1. Получить все курсы
 GET {{host}}/api/Courses
 Accept: application/json
-
-> {%
-    client.global.set("courseId", response.body[0].id);
-%}
 
 ### 2. Записать нового студента 
 POST {{host}}/api/Enrollments
@@ -50,3 +47,6 @@ POST {{host}}/api/Enrollments/00000000-0000-0000-0000-000000000001/evaluate
 Content-Type: application/json
 
 { "strategy": "average", "grades": [10, 80, 80] }
+
+### Сделать копию курса
+POST {{host}}/api/Courses/{{courseId}}/copy
