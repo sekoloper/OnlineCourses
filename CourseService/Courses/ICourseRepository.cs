@@ -6,4 +6,5 @@ public interface ICourseRepository
     Course? GetById(Guid id);
     Course Add(Course course);
     void Save();
+    bool Delete(Guid id);
 }

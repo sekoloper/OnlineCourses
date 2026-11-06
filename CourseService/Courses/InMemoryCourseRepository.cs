@@ -70,4 +70,13 @@ public class InMemoryCourseRepository : ICourseRepository
     public void Save()
     {
     }
+
+    public bool Delete(Guid id)
+    {
+        var course = _courses.FirstOrDefault(c => c.Id == id);
+        if (course == null)
+            return false;
+        _courses.Remove(course);
+        return true;
+    }
 }

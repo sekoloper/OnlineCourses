@@ -23,5 +23,10 @@ public class EfEnrollmentRepository : IEnrollmentRepository
     public void Save()
     {
         _db.SaveChanges();
-    } 
+    }
+
+    public IReadOnlyList<Enrollment> GetByCourse(Guid courseId)
+    {
+        return _db.Enrollments.Where(e => e.CourseId == courseId).ToList();
+    }
 }

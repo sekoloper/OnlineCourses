@@ -1,4 +1,5 @@
 using CourseService.Courses;
+using CourseService.Enrollments;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CourseService.Controllers;
@@ -8,15 +9,18 @@ namespace CourseService.Controllers;
 public class CoursesController : ControllerBase
 {
     private readonly ICourseRepository _repo;
+    private readonly IEnrollmentRepository _enrollmentRepository;
     private readonly MaterialFactoryProvider _factoryProvider;
     private readonly ICourseContentProvider _contentProvider;
     public CoursesController(
                     ICourseRepository repo, 
+                    IEnrollmentRepository enrollmentRepository,
                     MaterialFactoryProvider factoryProvider,
                     ICourseContentProvider  contentProvider
                     )
     {
         _repo = repo;
+        _enrollmentRepository =  enrollmentRepository;
         _factoryProvider = factoryProvider;
         _contentProvider = contentProvider;
     }
@@ -77,5 +81,61 @@ public class CoursesController : ControllerBase
         {
             return NotFound(ex.Message);
         }
+    }
+
+    [HttpPost]
+    public IActionResult Create(CourseRequest request)
+    {
+        if (request.EndDate < request.StartDate)
+            return BadRequest("Дата окончания не может быть раньше начала");
+        Course newCourse = new Course()
+        {
+                        Title = request.Title,
+                        Description = request.Description,
+                        Topic = request.Topic,
+                        TeacherId = request.TeacherId,
+                        StartDate = request.StartDate,
+                        EndDate = request.EndDate,
+                        PassingScore = request.PassingScore
+
+        };
+        var created = _repo.Add(newCourse);
+        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+    }
+
+    [HttpPut("{id:guid}")]
+    public IActionResult Update(Guid id, CourseRequest request)
+    {
+        var course = _repo.GetById(id);
+        if (course is null) 
+            return NotFound();
+
+        if (request.EndDate < request.StartDate)
+            return BadRequest("Дата окончания не может быть раньше даты начала.");
+        
+        course.Title = request.Title;
+        course.Description = request.Description;
+        course.Topic = request.Topic;
+        course.TeacherId = request.TeacherId;
+        course.StartDate = request.StartDate;
+        course.EndDate = request.EndDate;
+        course.PassingScore = request.PassingScore;
+
+        _repo.Save();
+        return Ok(course);
+    }
+
+    [HttpDelete("{id:guid}")]
+    public IActionResult Delete(Guid id)
+    {
+        var course = _repo.GetById(id);
+        if (course is null)
+            return NotFound();
+
+        if (_enrollmentRepository.GetByCourse(course.Id).Any())
+            return Conflict("Нельзя удалить курс, на который есть записи.");
+
+        _repo.Delete(id);
+        return NoContent();
     }
 }

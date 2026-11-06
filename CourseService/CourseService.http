@@ -86,3 +86,19 @@ Content-Type: application/json
 
 { "type": "audio", "title": "Подкаст", "url": "https://example.com/a.mp3" }
 
+### Добавить курс
+POST {{host}}/api/Courses
+Content-Type: application/json
+
+{ "title": "Основы Python", "description": "Базовый курс", "topic": "Программирование",
+  "startDate": "2026-12-01", "endDate": "2027-03-01", "passingScore": 60 }
+
+### Обновить курс
+PUT {{host}}/api/Courses/{{courseId}}
+Content-Type: application/json
+
+{ "title": "Основы C# (обновлено)", "description": "Новое описание", "topic": "Программирование",
+  "startDate": "2026-11-01", "endDate": "2027-01-31", "passingScore": 70 }
+
+### Удалить курс
+DELETE {{host}}/api/Courses/20c30f7f-ad71-440d-be42-365acf75552d

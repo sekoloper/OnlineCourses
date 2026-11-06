@@ -6,4 +6,5 @@ public interface IEnrollmentRepository
     Enrollment? GetById(Guid id);
     Enrollment? Find(Guid studentId, Guid courseId);
     void Save();
+    IReadOnlyList<Enrollment> GetByCourse(Guid courseId);
 }

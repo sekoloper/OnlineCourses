@@ -34,4 +34,14 @@ public class EfCourseRepository : ICourseRepository
     {
         _db.SaveChanges();
     }
+
+    public bool Delete(Guid id)
+    {
+        var course = _db.Courses.FirstOrDefault(c => c.Id == id);
+        if (course == null)
+            return false;
+        _db.Courses.Remove(course);
+        _db.SaveChanges();
+        return true;
+    }
 }

@@ -34,4 +34,10 @@ public class LoggingCourseRepository : ICourseRepository
         _logger.LogInformation("Сохранение изменений по курсам");
         _inner.Save();
     }
+
+    public bool Delete(Guid id)
+    {
+        _logger.LogInformation($"Удаление курса по id {id}");
+        return _inner.Delete(id);
+    }
 }
