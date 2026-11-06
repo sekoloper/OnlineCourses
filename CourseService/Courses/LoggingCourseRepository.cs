@@ -28,4 +28,10 @@ public class LoggingCourseRepository : ICourseRepository
         _logger.LogInformation("Создание курса");
         return _inner.Add(course);
     }
+
+    public void Save()
+    {
+        _logger.LogInformation("Сохранение изменений по курсам");
+        _inner.Save();
+    }
 }

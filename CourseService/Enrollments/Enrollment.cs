@@ -8,10 +8,16 @@ public class Enrollment
     public Guid StudentId { get; set; }
     public Guid CourseId { get; set; }
     public DateTime EnrolledAt {get; set;} =  DateTime.UtcNow;
-    [JsonIgnore]
-    public IEnrollmentState State { get; set; } = new EnrolledState();
+
+    public string Status { get; private set; } = "enrolled";
     
-    public string Status => State.Name;
+    [JsonIgnore]
+    public IEnrollmentState State
+    {
+        get => EnrollmentStates.FromName(Status); 
+        set => Status = value.Name;
+    }
+    
 
     public void Start() => State.Start(this);
     public void Complete() => State.Complete(this);

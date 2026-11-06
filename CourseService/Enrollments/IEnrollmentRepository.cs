@@ -5,4 +5,5 @@ public interface IEnrollmentRepository
     Enrollment Add(Enrollment enrollment);
     Enrollment? GetById(Guid id);
     Enrollment? Find(Guid studentId, Guid courseId);
+    void Save();
 }

@@ -16,4 +16,9 @@ public class InMemoryEnrollmentRepository : IEnrollmentRepository
     {
         return _enrollments.FirstOrDefault(e => e.StudentId == studentId && e.CourseId == courseId);
     }
+
+    public void Save()
+    {
+        
+    }
 }

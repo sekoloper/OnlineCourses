@@ -52,6 +52,7 @@ public class CoursesController : ControllerBase
             var factory = _factoryProvider.GetFactory(request.Type);
             var material = factory.Create(request.Title, request.Url);
             course.Materials.Add(material);
+            _repo.Save();
             return CreatedAtAction(nameof(GetById), new { id = course.Id }, material);
         }
         catch (ArgumentException ex)

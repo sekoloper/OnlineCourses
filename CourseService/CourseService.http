@@ -1,8 +1,13 @@
 @host = http://localhost:5112
 @courseId = 11111111-aaaa-aaaa-aaaa-111111111111
+@enrollmentId = 62aa4b3e-e61f-426c-8310-f184383968b3
 
 ### 1. Получить все курсы
 GET {{host}}/api/Courses
+Accept: application/json
+
+###    Получить запись на курс
+GET {{host}}/api/Enrollments/{{enrollmentId}}
 Accept: application/json
 
 ### 2. Записать нового студента 
@@ -50,3 +55,34 @@ Content-Type: application/json
 
 ### Сделать копию курса
 POST {{host}}/api/Courses/{{courseId}}/copy
+
+### Добавить видео
+POST {{host}}/api/Courses/{{courseId}}/materials
+Content-Type: application/json
+
+{ "type":  "video", "title":  "Урок 2", "url":  "https://example.com/lesson2.mp4"}
+
+### Добавить фото
+POST {{host}}/api/Courses/{{courseId}}/materials
+Content-Type: application/json
+
+{ "type": "photo", "title": "Схема", "url": "https://example.com/scheme.png" }
+
+### Добавить ссылку
+POST {{host}}/api/Courses/{{courseId}}/materials
+Content-Type: application/json
+
+{ "type": "link", "title": "Документация", "url": "https://example.com/docs" }
+
+### Добавить материал с неверным расширением
+POST {{host}}/api/Courses/{{courseId}}/materials
+Content-Type: application/json
+
+{ "type": "video", "title": "Что-то", "url": "https://example.com/pic.png" }
+
+### Добавить материал с неизвестным типом
+POST {{host}}/api/Courses/{{courseId}}/materials
+Content-Type: application/json
+
+{ "type": "audio", "title": "Подкаст", "url": "https://example.com/a.mp3" }
+

@@ -65,5 +65,9 @@ public class InMemoryCourseRepository : ICourseRepository
     {
         _courses.Add(course);
         return course;
-    } 
+    }
+
+    public void Save()
+    {
+    }
 }

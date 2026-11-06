@@ -14,7 +14,8 @@ builder.Services.AddScoped<ICourseRepository>(sp =>
 
 builder.Services.AddSingleton<MaterialFactoryProvider>();
 builder.Services.AddSingleton<GradeStrategyProvider>();
-builder.Services.AddSingleton<IEnrollmentRepository, InMemoryEnrollmentRepository>();
+
+builder.Services.AddScoped<IEnrollmentRepository, EfEnrollmentRepository>();
 
 builder.Services.AddScoped<CourseContentProvider>();
 builder.Services.AddScoped<ICourseContentProvider>(sp =>

@@ -34,6 +34,7 @@ public class CourseCompletionFacade
         if (passed)
         {
             enrollment.Complete();
+            _enrollments.Save();
         }
         return new EvaluationResult(Math.Round(finalGrade, 2), course.PassingScore, passed, enrollment.Status);
     }

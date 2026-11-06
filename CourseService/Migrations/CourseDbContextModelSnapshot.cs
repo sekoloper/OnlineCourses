@@ -25,7 +25,6 @@ namespace CourseService.Migrations
             modelBuilder.Entity("CourseService.Courses.Assignment", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("CourseId")
@@ -52,7 +51,6 @@ namespace CourseService.Migrations
             modelBuilder.Entity("CourseService.Courses.Course", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Description")
@@ -87,7 +85,6 @@ namespace CourseService.Migrations
             modelBuilder.Entity("CourseService.Courses.Material", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("CourseId")
@@ -117,6 +114,35 @@ namespace CourseService.Migrations
                     b.UseTphMappingStrategy();
                 });
 
+            modelBuilder.Entity("CourseService.Enrollments.Enrollment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("EnrolledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("StudentId", "CourseId")
+                        .IsUnique();
+
+                    b.ToTable("Enrollments");
+                });
+
             modelBuilder.Entity("CourseService.Courses.LinkMaterial", b =>
                 {
                     b.HasBaseType("CourseService.Courses.Material");
@@ -142,14 +168,25 @@ namespace CourseService.Migrations
                 {
                     b.HasOne("CourseService.Courses.Course", null)
                         .WithMany("Assignments")
-                        .HasForeignKey("CourseId");
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("CourseService.Courses.Material", b =>
                 {
                     b.HasOne("CourseService.Courses.Course", null)
                         .WithMany("Materials")
-                        .HasForeignKey("CourseId");
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("CourseService.Enrollments.Enrollment", b =>
+                {
+                    b.HasOne("CourseService.Courses.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CourseService.Courses.Course", b =>

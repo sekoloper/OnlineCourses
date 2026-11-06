@@ -77,6 +77,7 @@ public class EnrollmentsController : ControllerBase
         try
         {
             enrollment.Start();
+            _enrollmentRepo.Save();
             return Ok(enrollment);
         }
         catch (InvalidOperationException ex)

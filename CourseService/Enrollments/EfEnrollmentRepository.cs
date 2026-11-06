@@ -1,0 +1,27 @@
+using CourseService.Data;
+
+namespace CourseService.Enrollments;
+
+public class EfEnrollmentRepository : IEnrollmentRepository
+{
+    private readonly CourseDbContext _db;
+    public EfEnrollmentRepository(CourseDbContext db) => _db = db;
+
+    public Enrollment Add(Enrollment enrollment)
+    {
+        _db.Enrollments.Add(enrollment);
+        _db.SaveChanges();
+        return enrollment;
+    }
+
+    public Enrollment? GetById(Guid id) =>
+                    _db.Enrollments.FirstOrDefault(e => e.Id == id);
+
+    public Enrollment? Find(Guid studentId, Guid courseId) => 
+                    _db.Enrollments.FirstOrDefault(e => e.StudentId == studentId && e.CourseId == courseId);
+
+    public void Save()
+    {
+        _db.SaveChanges();
+    } 
+}

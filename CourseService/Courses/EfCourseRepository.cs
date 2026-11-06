@@ -29,4 +29,9 @@ public class EfCourseRepository : ICourseRepository
         _db.SaveChanges();
         return course;
     }
+
+    public void Save()
+    {
+        _db.SaveChanges();
+    }
 }
