@@ -119,3 +119,9 @@ GET {{host}}/api/Courses?text=c%2B%2B
 
 ### Оба фильтра, пустой ответ
 GET {{host}}/api/Courses?topic=Дизайн&text=c
+
+### Студенты курса
+GET {{host}}/api/Courses/{{courseId}}/students
+
+### Прогресс студента
+GET {{host}}/api/Enrollments?studentId=8940a4dc-ec05-4c59-a7e2-1852ab646c0e

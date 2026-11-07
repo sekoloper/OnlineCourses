@@ -140,4 +140,24 @@ public class EnrollmentsController : ControllerBase
             return Conflict(ex.Message);
         }
     }
+    
+    [HttpGet]
+    public IActionResult GetByStudent([FromQuery] Guid studentId)
+    {
+        if (studentId == Guid.Empty)
+            return BadRequest("Нужно указать studentId.");
+
+        var enrollments = _enrollmentRepo.GetByStudent(studentId);
+
+        var result = enrollments.Select(e => new
+        {
+                        e.StudentId,
+                        e.CourseId,
+                        CourseTitle = _courseRepo.GetById(e.CourseId)?.Title,
+                        e.Status,
+                        e.EnrolledAt
+        });
+        
+        return Ok(result);
+    }
 }

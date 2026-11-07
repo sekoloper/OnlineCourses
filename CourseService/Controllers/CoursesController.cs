@@ -9,18 +9,18 @@ namespace CourseService.Controllers;
 public class CoursesController : ControllerBase
 {
     private readonly ICourseRepository _repo;
-    private readonly IEnrollmentRepository _enrollmentRepository;
+    private readonly IEnrollmentRepository _enrollmentRepo;
     private readonly MaterialFactoryProvider _factoryProvider;
     private readonly ICourseContentProvider _contentProvider;
     public CoursesController(
                     ICourseRepository repo, 
-                    IEnrollmentRepository enrollmentRepository,
+                    IEnrollmentRepository enrollmentRepo,
                     MaterialFactoryProvider factoryProvider,
                     ICourseContentProvider  contentProvider
                     )
     {
         _repo = repo;
-        _enrollmentRepository =  enrollmentRepository;
+        _enrollmentRepo =  enrollmentRepo;
         _factoryProvider = factoryProvider;
         _contentProvider = contentProvider;
     }
@@ -133,7 +133,7 @@ public class CoursesController : ControllerBase
         if (course is null)
             return NotFound();
 
-        if (_enrollmentRepository.GetByCourse(course.Id).Any())
+        if (_enrollmentRepo.GetByCourse(course.Id).Any())
             return Conflict("Нельзя удалить курс, на который есть записи.");
 
         _repo.Delete(id);
@@ -161,5 +161,22 @@ public class CoursesController : ControllerBase
         course.Assignments.Add(assignment);
         _repo.Save();
         return CreatedAtAction(nameof(GetById), new { id = course.Id }, assignment);
+    }
+    
+    [HttpGet("{id:guid}/students")]
+    public IActionResult GetStudents(Guid id)
+    {
+        if (_repo.GetById(id) is null)
+            return NotFound();
+
+        var enrollments = _enrollmentRepo.GetByCourse(id);
+
+        var result = enrollments.Select(e => new
+        {
+                        e.StudentId,
+                        e.Status,
+                        e.EnrolledAt
+        });
+        return Ok(result);
     }
 }

@@ -29,4 +29,9 @@ public class EfEnrollmentRepository : IEnrollmentRepository
     {
         return _db.Enrollments.Where(e => e.CourseId == courseId).ToList();
     }
+
+    public IReadOnlyList<Enrollment> GetByStudent(Guid studentId)
+    {
+        return _db.Enrollments.Where(e => e.StudentId == studentId).ToList();
+    }
 }

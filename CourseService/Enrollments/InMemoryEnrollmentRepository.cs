@@ -26,4 +26,9 @@ public class InMemoryEnrollmentRepository : IEnrollmentRepository
     {
         return _enrollments.Where(e => e.CourseId == courseId).ToList();
     }
+
+    public IReadOnlyList<Enrollment> GetByStudent(Guid studentId)
+    {
+        return _enrollments.Where(e => e.StudentId == studentId).ToList();
+    }
 }
