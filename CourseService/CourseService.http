@@ -102,3 +102,11 @@ Content-Type: application/json
 
 ### Удалить курс
 DELETE {{host}}/api/Courses/20c30f7f-ad71-440d-be42-365acf75552d
+
+### Добавить материал
+POST {{host}}/api/Courses/{{courseId}}/assignments
+Content-Type: application/json
+
+{ "title": "Задание 2", 
+  "description": "Выполнить задание 2",
+  "deadline": "2026-11-10" }

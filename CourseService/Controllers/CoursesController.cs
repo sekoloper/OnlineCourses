@@ -138,4 +138,27 @@ public class CoursesController : ControllerBase
         _repo.Delete(id);
         return NoContent();
     }
+    
+    [HttpPost("{id:guid}/assignments")]
+    public IActionResult AddAssignment(Guid id, AssignmentRequest request)
+    {
+        var course = _repo.GetById(id);
+        if (course is null) 
+            return NotFound();
+        if (request.Deadline > course.EndDate)
+            return BadRequest("Срок выполнения не может быть позже даты окончания курса.");
+        if (request.Deadline < course.StartDate)
+            return BadRequest("Срок выполнения не может быть раньше даты начала курса.");
+        
+        Assignment assignment = new Assignment()
+        {
+                        Title = request.Title,
+                        Description = request.Description,
+                        Deadline = request.Deadline
+        };
+        
+        course.Assignments.Add(assignment);
+        _repo.Save();
+        return CreatedAtAction(nameof(GetById), new { id = course.Id }, assignment);
+    }
 }
