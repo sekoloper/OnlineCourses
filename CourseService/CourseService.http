@@ -110,3 +110,12 @@ Content-Type: application/json
 { "title": "Задание 2", 
   "description": "Выполнить задание 2",
   "deadline": "2026-11-10" }
+
+### Поиск по теме
+GET {{host}}/api/Courses?topic=Программирование
+
+### Поиск по названию
+GET {{host}}/api/Courses?text=c%2B%2B
+
+### Оба фильтра, пустой ответ
+GET {{host}}/api/Courses?topic=Дизайн&text=c

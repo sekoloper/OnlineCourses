@@ -40,4 +40,10 @@ public class LoggingCourseRepository : ICourseRepository
         _logger.LogInformation($"Удаление курса по id {id}");
         return _inner.Delete(id);
     }
+
+    public IReadOnlyList<Course> Search(string? topic, string? text)
+    {
+        _logger.LogInformation($" Поиск курсов по теме '{topic}' и названию '{text}'");
+        return _inner.Search(topic, text);
+    }
 }

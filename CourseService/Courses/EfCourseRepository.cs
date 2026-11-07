@@ -1,5 +1,6 @@
 using CourseService.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query.Internal;
 
 namespace CourseService.Courses;
 
@@ -43,5 +44,17 @@ public class EfCourseRepository : ICourseRepository
         _db.Courses.Remove(course);
         _db.SaveChanges();
         return true;
+    }
+
+    public IReadOnlyList<Course> Search(string? topic, string? text)
+    {
+        IQueryable<Course> query = _db.Courses
+                        .Include(c => c.Materials)
+                        .Include(c => c.Assignments);
+        if (!string.IsNullOrWhiteSpace(topic))
+            query = query.Where(c => c.Topic == topic);
+        if (!string.IsNullOrWhiteSpace(text))
+            query = query.Where(c => EF.Functions.ILike(c.Title, $"%{text}%"));
+        return query.ToList();
     }
 }

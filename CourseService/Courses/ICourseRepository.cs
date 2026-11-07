@@ -7,4 +7,5 @@ public interface ICourseRepository
     Course Add(Course course);
     void Save();
     bool Delete(Guid id);
+    IReadOnlyList<Course> Search(string? topic, string? text);
 }

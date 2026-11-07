@@ -26,7 +26,8 @@ public class CoursesController : ControllerBase
     }
 
     [HttpGet]
-    public IActionResult GetAll() => Ok(_repo.GetAll());
+    public IActionResult GetAll([FromQuery] string? topic,  [FromQuery] string? text) 
+        => Ok(_repo.Search(topic, text));
 
     [HttpGet("{id:guid}")]
     public IActionResult GetById(Guid id)

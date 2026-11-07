@@ -79,4 +79,17 @@ public class InMemoryCourseRepository : ICourseRepository
         _courses.Remove(course);
         return true;
     }
+
+    public IReadOnlyList<Course> Search(string? topic, string? text)
+    {
+        IEnumerable<Course> query = _courses;
+        
+        if (!string.IsNullOrWhiteSpace(topic))
+            query = query.Where(c => c.Topic == topic);
+
+        if (!string.IsNullOrWhiteSpace(text))
+            query = query.Where(c => c.Title.Contains(text, StringComparison.OrdinalIgnoreCase));
+
+        return query.ToList();
+    }
 }
