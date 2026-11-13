@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using UserService.Users;
+using Microsoft.AspNetCore.Authorization;
 
 namespace UserService.Controllers;
 
@@ -10,11 +11,13 @@ public class UsersController : ControllerBase
 {
     private readonly IUserRepository _users;
     private readonly IPasswordHasher<User> _hasher;
+    private readonly ITokenService _tokens;
 
-    public UsersController(IUserRepository users, IPasswordHasher<User> hasher)
+    public UsersController(IUserRepository users, IPasswordHasher<User> hasher,  ITokenService tokens)
     {
         _users = users;
         _hasher = hasher;
+        _tokens = tokens;
     }
 
     [HttpPost("register")]
@@ -44,7 +47,7 @@ public class UsersController : ControllerBase
         if (result == PasswordVerificationResult.Failed)
             return Unauthorized("Неверный email или пароль.");
 
-        return Ok(ToResponse(user));
+        return Ok(new { token = _tokens.CreateToken(user), user = ToResponse(user) });
     }
 
     [HttpGet("{id:guid}")]
@@ -56,4 +59,13 @@ public class UsersController : ControllerBase
 
     private static UserResponse ToResponse(User user) =>
                     new(user.Id, user.Email, user.DisplayName, user.Role);
+    
+    [Authorize]
+    [HttpGet("me")]
+    public IActionResult Me()
+    {
+        var id = Guid.Parse(User.FindFirst("sub")!.Value);
+        var user = _users.GetById(id);
+        return user is null ? NotFound() : Ok(ToResponse(user));
+    }
 }
