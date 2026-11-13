@@ -21,14 +21,20 @@ public class UsersController : ControllerBase
     }
 
     [HttpPost("register")]
-    public IActionResult Register(RegisterRequest request)
+    public IActionResult Register(RegisterRequest request) => CreateUser(request, "Student");
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("teachers")]
+    public IActionResult CreateTeacher(RegisterRequest request) => CreateUser(request, "Teacher");
+
+    private IActionResult CreateUser(RegisterRequest request, string role)
     {
         var email = request.Email.Trim().ToLowerInvariant();
 
         if (_users.GetByEmail(email) is not null)
             return Conflict("Пользователь с таким email уже существует.");
 
-        var user = new User { Email = email, DisplayName = request.DisplayName };
+        var user = new User { Email = email, DisplayName = request.DisplayName, Role = role };
         user.PasswordHash = _hasher.HashPassword(user, request.Password);
 
         _users.Add(user);
