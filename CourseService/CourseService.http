@@ -1,4 +1,5 @@
 @host = http://localhost:5112
+@userHost = http://localhost:5113
 @courseId = 11111111-aaaa-aaaa-aaaa-111111111111
 @enrollmentId = 62aa4b3e-e61f-426c-8310-f184383968b3
 
@@ -125,3 +126,68 @@ GET {{host}}/api/Courses/{{courseId}}/students
 
 ### Прогресс студента
 GET {{host}}/api/Enrollments?studentId=8940a4dc-ec05-4c59-a7e2-1852ab646c0e
+
+### Вход администратора
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "admin@example.com", "password": "Admin12345!" }
+
+> {%
+    client.global.set("adminToken", response.body.token);
+%}
+
+### Вход преподавателя
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "teacher@example.com", "password": "teacher12345" }
+
+> {%
+    client.global.set("teacherToken", response.body.token);
+    client.global.set("teacherId", response.body.user.id);
+%}
+
+### Вход студента
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "semyon@example.com", "password": "password123" }
+
+> {%
+    client.global.set("studentToken", response.body.token);
+    client.global.set("studentId", response.body.user.id);
+%}
+
+### 1. Администратор назначает преподавателя
+POST {{host}}/api/Courses
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "title": "Основы Python", "description": "Курс", "topic": "Программирование",
+  "teacherId": "{{teacherId}}", "startDate": "2026-12-01", "endDate": "2027-03-01", "passingScore": 60 }
+
+### 2. Вместо преподавателя студент
+POST {{host}}/api/Courses
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "title": "Основы Python", "description": "Курс", "topic": "Программирование",
+  "teacherId": "{{studentId}}", "startDate": "2026-12-01", "endDate": "2027-03-01", "passingScore": 60 }
+
+### 3. Несуществующий id (ждём 400)
+POST {{host}}/api/Courses
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "title": "Основы Python", "description": "Курс", "topic": "Программирование",
+  "teacherId": "00000000-0000-0000-0000-000000000001", "startDate": "2026-12-01", "endDate": "2027-03-01", "passingScore": 60 }
+
+### 4. Преподаватель создаёт курс сам
+POST {{host}}/api/Courses
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Основы Python", "description": "Курс", "topic": "Программирование",
+  "startDate": "2026-12-01", "endDate": "2027-03-01", "passingScore": 60 }
+

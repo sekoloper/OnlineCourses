@@ -1,5 +1,7 @@
+using CourseService.Auth;
 using CourseService.Courses;
 using CourseService.Enrollments;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CourseService.Controllers;
@@ -9,48 +11,146 @@ namespace CourseService.Controllers;
 public class CoursesController : ControllerBase
 {
     private readonly ICourseRepository _repo;
-    private readonly IEnrollmentRepository _enrollmentRepo;
     private readonly MaterialFactoryProvider _factoryProvider;
     private readonly ICourseContentProvider _contentProvider;
+    private readonly IEnrollmentRepository _enrollmentRepository;
+    private readonly IUserClient _users;
+
     public CoursesController(
-                    ICourseRepository repo, 
-                    IEnrollmentRepository enrollmentRepo,
-                    MaterialFactoryProvider factoryProvider,
-                    ICourseContentProvider  contentProvider
-                    )
+        ICourseRepository repo,
+        MaterialFactoryProvider factoryProvider,
+        ICourseContentProvider contentProvider,
+        IEnrollmentRepository enrollmentRepository,
+        IUserClient users)
     {
         _repo = repo;
-        _enrollmentRepo =  enrollmentRepo;
         _factoryProvider = factoryProvider;
         _contentProvider = contentProvider;
+        _enrollmentRepository = enrollmentRepository;
+        _users = users;
     }
 
     [HttpGet]
-    public IActionResult GetAll([FromQuery] string? topic,  [FromQuery] string? text) 
-        => Ok(_repo.Search(topic, text));
+    public IActionResult GetAll([FromQuery] string? topic, [FromQuery] string? text)
+        => Ok(_repo.Search(topic, text).Select(ToSummary).ToList());
 
     [HttpGet("{id:guid}")]
     public IActionResult GetById(Guid id)
     {
         var course = _repo.GetById(id);
-        return course is null ? NotFound() : Ok(course);
+        if (course is null)
+            return NotFound();
+
+        return Ok(CanManage(course) ? course : ToSummary(course));
     }
 
+    [Authorize(Roles = "Teacher,Admin")]
+    [HttpPost]
+    public async Task<IActionResult> Create(CourseRequest request)
+    {
+        if (request.EndDate < request.StartDate)
+            return BadRequest("Дата окончания не может быть раньше даты начала.");
+
+        Guid? teacherId;
+        if (User.IsInRole("Teacher"))
+        {
+            teacherId = User.GetUserId();
+        }
+        else
+        {
+            var error = await ValidateTeacherAsync(request.TeacherId);
+            if (error is not null)
+                return error;
+            teacherId = request.TeacherId;
+        }
+
+        var course = new Course
+        {
+            Title = request.Title,
+            Description = request.Description,
+            Topic = request.Topic,
+            TeacherId = teacherId,
+            StartDate = request.StartDate,
+            EndDate = request.EndDate,
+            PassingScore = request.PassingScore
+        };
+
+        var created = _repo.Add(course);
+        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+    }
+
+    [Authorize(Roles = "Teacher,Admin")]
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(Guid id, CourseRequest request)
+    {
+        var course = _repo.GetById(id);
+        if (course is null)
+            return NotFound();
+        if (!CanManage(course))
+            return Forbid();
+
+        if (request.EndDate < request.StartDate)
+            return BadRequest("Дата окончания не может быть раньше даты начала.");
+
+        if (User.IsInRole("Admin") && request.TeacherId != course.TeacherId)
+        {
+            var error = await ValidateTeacherAsync(request.TeacherId);
+            if (error is not null)
+                return error;
+            course.TeacherId = request.TeacherId;
+        }
+
+        course.Title = request.Title;
+        course.Description = request.Description;
+        course.Topic = request.Topic;
+        course.StartDate = request.StartDate;
+        course.EndDate = request.EndDate;
+        course.PassingScore = request.PassingScore;
+
+        _repo.Save();
+        return Ok(course);
+    }
+
+    [Authorize(Roles = "Teacher,Admin")]
+    [HttpDelete("{id:guid}")]
+    public IActionResult Delete(Guid id)
+    {
+        var course = _repo.GetById(id);
+        if (course is null)
+            return NotFound();
+        if (!CanManage(course))
+            return Forbid();
+
+        if (_enrollmentRepository.GetByCourse(course.Id).Any())
+            return Conflict("Нельзя удалить курс, на который есть записи.");
+
+        _repo.Delete(id);
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Teacher,Admin")]
     [HttpPost("{id:guid}/copy")]
     public IActionResult CloneById(Guid id)
     {
         var course = _repo.GetById(id);
-        if (course is null) return NotFound();
-        
+        if (course is null)
+            return NotFound();
+        if (!CanManage(course))
+            return Forbid();
+
         var copy = _repo.Add(course.Clone());
         return CreatedAtAction(nameof(GetById), new { id = copy.Id }, copy);
     }
 
+    [Authorize(Roles = "Teacher,Admin")]
     [HttpPost("{id:guid}/materials")]
     public IActionResult AddMaterial(Guid id, CreateMaterialRequest request)
     {
         var course = _repo.GetById(id);
-        if (course is null) return NotFound();
+        if (course is null)
+            return NotFound();
+        if (!CanManage(course))
+            return Forbid();
 
         try
         {
@@ -65,11 +165,55 @@ public class CoursesController : ControllerBase
             return BadRequest(ex.Message);
         }
     }
-    
-    
-    [HttpGet("{id:guid}/content")]
-    public IActionResult GetContent(Guid id, [FromQuery] Guid studentId)
+
+    [Authorize(Roles = "Teacher,Admin")]
+    [HttpPost("{id:guid}/assignments")]
+    public IActionResult AddAssignment(Guid id, AssignmentRequest request)
     {
+        var course = _repo.GetById(id);
+        if (course is null)
+            return NotFound();
+        if (!CanManage(course))
+            return Forbid();
+
+        if (request.Deadline > course.EndDate)
+            return BadRequest("Срок выполнения не может быть позже даты окончания курса.");
+
+        var assignment = new Assignment
+        {
+            Title = request.Title,
+            Description = request.Description,
+            Deadline = request.Deadline
+        };
+
+        course.Assignments.Add(assignment);
+        _repo.Save();
+        return CreatedAtAction(nameof(GetById), new { id = course.Id }, assignment);
+    }
+
+    [Authorize(Roles = "Teacher,Admin")]
+    [HttpGet("{id:guid}/students")]
+    public IActionResult GetStudents(Guid id)
+    {
+        var course = _repo.GetById(id);
+        if (course is null)
+            return NotFound();
+        if (!CanManage(course))
+            return Forbid();
+
+        var result = _enrollmentRepository.GetByCourse(id)
+            .Select(e => new { e.StudentId, e.Status, e.EnrolledAt })
+            .ToList();
+
+        return Ok(result);
+    }
+
+    [Authorize(Roles = "Student")]
+    [HttpGet("{id:guid}/content")]
+    public IActionResult GetContent(Guid id)
+    {
+        var studentId = User.GetUserId();
+
         try
         {
             return Ok(_contentProvider.GetMaterials(id, studentId));
@@ -84,99 +228,42 @@ public class CoursesController : ControllerBase
         }
     }
 
-    [HttpPost]
-    public IActionResult Create(CourseRequest request)
+    private bool CanManage(Course course) =>
+        User.IsInRole("Admin") ||
+        (User.IsInRole("Teacher") && course.TeacherId == User.GetUserId());
+
+    private static object ToSummary(Course c) => new
     {
-        if (request.EndDate < request.StartDate)
-            return BadRequest("Дата окончания не может быть раньше начала");
-        Course newCourse = new Course()
+        c.Id,
+        c.Title,
+        c.Description,
+        c.Topic,
+        c.TeacherId,
+        c.StartDate,
+        c.EndDate,
+        c.PassingScore,
+        MaterialsCount = c.Materials.Count,
+        AssignmentsCount = c.Assignments.Count
+    };
+
+    private async Task<IActionResult?> ValidateTeacherAsync(Guid? teacherId)
+    {
+        if (teacherId is null)
+            return null;
+
+        UserInfo? teacher;
+        try
         {
-                        Title = request.Title,
-                        Description = request.Description,
-                        Topic = request.Topic,
-                        TeacherId = request.TeacherId,
-                        StartDate = request.StartDate,
-                        EndDate = request.EndDate,
-                        PassingScore = request.PassingScore
-
-        };
-        var created = _repo.Add(newCourse);
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
-    }
-
-    [HttpPut("{id:guid}")]
-    public IActionResult Update(Guid id, CourseRequest request)
-    {
-        var course = _repo.GetById(id);
-        if (course is null) 
-            return NotFound();
-
-        if (request.EndDate < request.StartDate)
-            return BadRequest("Дата окончания не может быть раньше даты начала.");
-        
-        course.Title = request.Title;
-        course.Description = request.Description;
-        course.Topic = request.Topic;
-        course.TeacherId = request.TeacherId;
-        course.StartDate = request.StartDate;
-        course.EndDate = request.EndDate;
-        course.PassingScore = request.PassingScore;
-
-        _repo.Save();
-        return Ok(course);
-    }
-
-    [HttpDelete("{id:guid}")]
-    public IActionResult Delete(Guid id)
-    {
-        var course = _repo.GetById(id);
-        if (course is null)
-            return NotFound();
-
-        if (_enrollmentRepo.GetByCourse(course.Id).Any())
-            return Conflict("Нельзя удалить курс, на который есть записи.");
-
-        _repo.Delete(id);
-        return NoContent();
-    }
-    
-    [HttpPost("{id:guid}/assignments")]
-    public IActionResult AddAssignment(Guid id, AssignmentRequest request)
-    {
-        var course = _repo.GetById(id);
-        if (course is null) 
-            return NotFound();
-        if (request.Deadline > course.EndDate)
-            return BadRequest("Срок выполнения не может быть позже даты окончания курса.");
-        if (request.Deadline < course.StartDate)
-            return BadRequest("Срок выполнения не может быть раньше даты начала курса.");
-        
-        Assignment assignment = new Assignment()
+            teacher = await _users.GetUserAsync(teacherId.Value);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-                        Title = request.Title,
-                        Description = request.Description,
-                        Deadline = request.Deadline
-        };
-        
-        course.Assignments.Add(assignment);
-        _repo.Save();
-        return CreatedAtAction(nameof(GetById), new { id = course.Id }, assignment);
-    }
-    
-    [HttpGet("{id:guid}/students")]
-    public IActionResult GetStudents(Guid id)
-    {
-        if (_repo.GetById(id) is null)
-            return NotFound();
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, "Сервис пользователя недоступен.");
+        }
 
-        var enrollments = _enrollmentRepo.GetByCourse(id);
+        if (teacher is null || teacher.Role != "Teacher")
+            return BadRequest("Указанный пользователь не найден или не является преподавателем.");
 
-        var result = enrollments.Select(e => new
-        {
-                        e.StudentId,
-                        e.Status,
-                        e.EnrolledAt
-        });
-        return Ok(result);
+        return null;
     }
 }
