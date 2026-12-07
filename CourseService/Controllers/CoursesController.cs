@@ -33,6 +33,25 @@ public class CoursesController : ControllerBase
     [HttpGet]
     public IActionResult GetAll([FromQuery] string? topic, [FromQuery] string? text)
         => Ok(_repo.Search(topic, text).Select(ToSummary).ToList());
+    
+    [Authorize]
+    [HttpGet("{id:guid}/assignments")]
+    public IActionResult GetAssignments(Guid id)
+    {
+        var course = _repo.GetById(id);
+        if (course is null)
+            return NotFound();
+
+        var allowed = User.IsInRole("Student")
+                        ? _enrollmentRepository.Find(User.GetUserId(), id) is not null
+                        : CanManage(course);
+        if (!allowed)
+            return Forbid();
+
+        return Ok(course.Assignments
+                        .Select(a => new { a.Id, a.Title, a.Description, a.Deadline })
+                        .ToList());
+    }
 
     [HttpGet("{id:guid}")]
     public IActionResult GetById(Guid id)
