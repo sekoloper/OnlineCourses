@@ -1,0 +1,344 @@
+@userHost = http://localhost:5113
+@courseHost = http://localhost:5112
+@submissionHost = http://localhost:5114
+
+### А1. Администратор: вход (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "admin@example.com", "password": "Admin12345!" }
+
+> {%
+    client.global.set("adminToken", response.body.token);
+%}
+
+### А2. Создать преподавателя №1 (201, либо 409, если уже есть)
+POST {{userHost}}/api/users/teachers
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "email": "teacher@example.com", "password": "teacher12345", "displayName": "Иван Петров" }
+
+### А3. Создать преподавателя №2 (201, либо 409, если уже есть)
+POST {{userHost}}/api/users/teachers
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "email": "teacher2@example.com", "password": "teacher22345", "displayName": "Пётр Сидоров" }
+
+### А4. Студент №1 (Анна): регистрация (201, либо 409, если уже есть)
+POST {{userHost}}/api/users/register
+Content-Type: application/json
+
+{ "email": "anna@example.com", "password": "password123", "displayName": "Анна" }
+
+### А5. Студент №2 (Боб): регистрация (201, либо 409, если уже есть)
+POST {{userHost}}/api/users/register
+Content-Type: application/json
+
+{ "email": "bob@example.com", "password": "password123", "displayName": "Боб" }
+
+### А6. Преподаватель №1: вход (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "teacher@example.com", "password": "teacher12345" }
+
+> {%
+    client.global.set("teacherToken", response.body.token);
+    client.global.set("teacherId", response.body.user.id);
+%}
+
+### А7. Преподаватель №2: вход (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "teacher2@example.com", "password": "teacher22345" }
+
+> {%
+    client.global.set("teacher2Token", response.body.token);
+%}
+
+### А8. Студент №1 (Анна): вход (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "anna@example.com", "password": "password123" }
+
+> {%
+    client.global.set("studentToken", response.body.token);
+    client.global.set("studentId", response.body.user.id);
+%}
+
+### А9. Студент №2 (Боб): вход (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "bob@example.com", "password": "password123" }
+
+> {%
+    client.global.set("student2Token", response.body.token);
+%}
+
+
+
+### Б1. Преподаватель №1 создаёт курс (201, teacherId в ответе равен его id)
+POST {{courseHost}}/api/Courses
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Тестовый курс для сдачи работ", "description": "Курс для проверки Сервиса сдачи работ",
+  "topic": "Тестирование", "startDate": "2026-12-01", "endDate": "2027-03-01", "passingScore": 60 }
+
+> {%
+    client.global.set("courseId", response.body.id);
+%}
+
+### Б2. Задание с дедлайном в будущем (201)
+POST {{courseHost}}/api/Courses/{{courseId}}/assignments
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Задание 1", "description": "Написать программу", "deadline": "2027-02-01" }
+
+> {%
+    client.global.set("assignmentId", response.body.id);
+%}
+
+### Б3. Задание с дедлайном в прошлом (201): для проверки «срок истёк»
+POST {{courseHost}}/api/Courses/{{courseId}}/assignments
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Просроченное задание", "description": "Срок уже вышел", "deadline": "2026-12-01" }
+
+> {%
+    client.global.set("pastAssignmentId", response.body.id);
+%}
+
+
+
+### В1. Анна ещё НЕ записана на курс: сдача запрещена (403)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Моё решение" }
+
+### В2. Анна записывается на курс (201)
+POST {{courseHost}}/api/Enrollments
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}" }
+
+### В3. Анна видит задания курса (200, два задания)
+GET {{courseHost}}/api/Courses/{{courseId}}/assignments
+Authorization: Bearer {{studentToken}}
+
+### В4. Анна сдаёт работу (201)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Первая версия решения" }
+
+> {%
+    client.global.set("submissionId", response.body.id);
+%}
+
+### В5. Повторная сдача до оценки: решение заменяется (200)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Вторая версия решения" }
+
+### В6. Задание с истёкшим сроком (400)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{pastAssignmentId}}", "content": "Опоздал" }
+
+### В7. Несуществующее задание (404)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "00000000-0000-0000-0000-000000000001", "content": "Решение" }
+
+### В8. Несуществующий курс (404)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "00000000-0000-0000-0000-000000000001", "assignmentId": "{{assignmentId}}", "content": "Решение" }
+
+### В9. Пустое решение (400)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "" }
+
+### В10. Боб не записан на курс (403)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{student2Token}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Решение Боба" }
+
+### В11. Без токена (401)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Решение" }
+
+### В12. Преподаватель пытается сдать работу: не та роль (403)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Решение" }
+
+
+
+### Г1. Преподаватель курса видит все сдачи курса (200, одна сдача Анны)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}
+Authorization: Bearer {{teacherToken}}
+
+### Г2. То же с фильтром по заданию (200)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}&assignmentId={{assignmentId}}
+Authorization: Bearer {{teacherToken}}
+
+### Г3. Фильтр по заданию, где сдач нет (200, пустой список)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}&assignmentId={{pastAssignmentId}}
+Authorization: Bearer {{teacherToken}}
+
+### Г4. Администратор видит сдачи любого курса (200)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}
+Authorization: Bearer {{adminToken}}
+
+### Г5. Чужой преподаватель (403)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}
+Authorization: Bearer {{teacher2Token}}
+
+### Г6. Студент пытается смотреть все сдачи (403)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}
+Authorization: Bearer {{studentToken}}
+
+### Г7. Без токена (401)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}
+
+### Г8. Без courseId (400)
+GET {{submissionHost}}/api/submissions?courseId=00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{teacherToken}}
+
+### Г9. Несуществующий курс (404)
+GET {{submissionHost}}/api/submissions?courseId=00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{teacherToken}}
+
+### Г10. Анна видит свою сдачу по id (200)
+GET {{submissionHost}}/api/submissions/{{submissionId}}
+Authorization: Bearer {{studentToken}}
+
+### Г11. Боб пытается открыть чужую сдачу (403)
+GET {{submissionHost}}/api/submissions/{{submissionId}}
+Authorization: Bearer {{student2Token}}
+
+### Г12. Преподаватель курса открывает сдачу (200)
+GET {{submissionHost}}/api/submissions/{{submissionId}}
+Authorization: Bearer {{teacherToken}}
+
+### Г13. Чужой преподаватель (403)
+GET {{submissionHost}}/api/submissions/{{submissionId}}
+Authorization: Bearer {{teacher2Token}}
+
+### Г14. Несуществующая сдача (404)
+GET {{submissionHost}}/api/submissions/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{teacherToken}}
+
+
+
+### Д1. Студент пытается оценить свою работу (403)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "grade": 100, "comment": "Сам себе поставил" }
+
+### Д2. Чужой преподаватель (403)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacher2Token}}
+
+{ "grade": 50, "comment": "Не мой курс" }
+
+### Д3. Оценка выше границы 100.01 (400)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 100.01, "comment": "Слишком много" }
+
+### Д4. Оценка ниже границы -1 (400)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": -1, "comment": "Отрицательная" }
+
+### Д5. Граница 0 допустима (200)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 0, "comment": "Нулевая оценка" }
+
+### Д6. Граница 100 допустима (200)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 100, "comment": "Максимум" }
+
+### Д7. Итоговая оценка 85 с комментарием (200, оценку можно менять повторно)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 85, "comment": "Хорошая работа, обратите внимание на оформление" }
+
+### Д8. Несуществующая сдача (404)
+POST {{submissionHost}}/api/submissions/00000000-0000-0000-0000-000000000001/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 85, "comment": "Нет такой сдачи" }
+
+### Д9. Без токена (401)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+
+{ "grade": 85, "comment": "Аноним" }
+
+### Д10. После оценки студент не может изменить решение (409)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Хочу исправить после оценки" }
+
+### Д11. Анна видит свою оценку и комментарий (200, grade = 85)
+GET {{submissionHost}}/api/submissions/mine
+Authorization: Bearer {{studentToken}}
+
+### Д12. У Боба нет сдач (200, пустой список)
+GET {{submissionHost}}/api/submissions/mine
+Authorization: Bearer {{student2Token}}
+
+### Д13. Преподаватель не имеет права смотреть «мои сдачи» (403)
+GET {{submissionHost}}/api/submissions/mine
+Authorization: Bearer {{teacherToken}}
+
