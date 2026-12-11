@@ -1,0 +1,152 @@
+# Сценарий проверки Сервиса уведомлений.
+# Токены и id берутся из глобальных переменных, которые заполняет SubmissionService.http:
+# сначала пройди в нём блоки А, Б, В (до сдачи работы), а блок Д (оценка) можно пройти позже.
+# Должны работать сервисы: пользователя (5113), курса (5112), сдачи работ (5114), уведомлений (5115).
+
+@userHost = http://localhost:5113
+@submissionHost = http://localhost:5114
+@notificationHost = http://localhost:5115
+
+# ==========================================================
+# А. СОЗДАНИЕ УВЕДОМЛЕНИЯ (вызывают другие сервисы)
+# ==========================================================
+
+### А1. Преподаватель создаёт уведомление студенту (201)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "userId": "{{studentId}}", "type": "Feedback", "relatedEntityId": "{{submissionId}}", "text": "Проверочное уведомление" }
+
+> {%
+    client.global.set("notificationId", response.body.id);
+%}
+
+### А2. Тип CourseCompleted тоже допустим, связанная сущность необязательна (201)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "userId": "{{studentId}}", "type": "CourseCompleted", "text": "Вы завершили курс" }
+
+### А3. Неизвестный тип (400)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "userId": "{{studentId}}", "type": "Spam", "text": "Реклама" }
+
+### А4. Пустой получатель (400)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "userId": "00000000-0000-0000-0000-000000000000", "type": "Feedback", "text": "Некому" }
+
+### А5. Пустой текст (400)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "userId": "{{studentId}}", "type": "Feedback", "text": "" }
+
+### А6. Студент не может создавать уведомления (403)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "userId": "{{studentId}}", "type": "Feedback", "text": "Сам себе" }
+
+### А7. Без токена (401)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+
+{ "userId": "{{studentId}}", "type": "Feedback", "text": "Аноним" }
+
+
+
+### Б1. Анна видит свои уведомления, новые сверху (200)
+GET {{notificationHost}}/api/notifications
+Authorization: Bearer {{studentToken}}
+
+### Б2. Только непрочитанные (200)
+GET {{notificationHost}}/api/notifications?unreadOnly=true
+Authorization: Bearer {{studentToken}}
+
+### Б3. У Боба своих уведомлений нет (200, пустой список)
+GET {{notificationHost}}/api/notifications
+Authorization: Bearer {{student2Token}}
+
+### Б4. Без токена (401)
+GET {{notificationHost}}/api/notifications
+
+### Б5. Анна открывает своё уведомление по id (200)
+GET {{notificationHost}}/api/notifications/{{notificationId}}
+Authorization: Bearer {{studentToken}}
+
+### Б6. Боб пытается открыть чужое уведомление (403)
+GET {{notificationHost}}/api/notifications/{{notificationId}}
+Authorization: Bearer {{student2Token}}
+
+### Б7. Несуществующее уведомление (404)
+GET {{notificationHost}}/api/notifications/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{studentToken}}
+
+# ==========================================================
+# В. ОТМЕТКА «ПРОЧИТАНО»
+# ==========================================================
+
+### В1. Боб пытается отметить чужое уведомление (403)
+POST {{notificationHost}}/api/notifications/{{notificationId}}/read
+Authorization: Bearer {{student2Token}}
+
+### В2. Анна отмечает своё уведомление (200, status = Read)
+POST {{notificationHost}}/api/notifications/{{notificationId}}/read
+Authorization: Bearer {{studentToken}}
+
+### В3. Теперь оно не попадает в непрочитанные (200, в списке его нет)
+GET {{notificationHost}}/api/notifications?unreadOnly=true
+Authorization: Bearer {{studentToken}}
+
+### В4. Повторная отметка безопасна (200)
+POST {{notificationHost}}/api/notifications/{{notificationId}}/read
+Authorization: Bearer {{studentToken}}
+
+### В5. Несуществующее уведомление (404)
+POST {{notificationHost}}/api/notifications/00000000-0000-0000-0000-000000000001/read
+Authorization: Bearer {{studentToken}}
+
+# ==========================================================
+# Г. ИНТЕГРАЦИЯ: ОЦЕНКА РАБОТЫ ПОРОЖДАЕТ УВЕДОМЛЕНИЕ
+# ==========================================================
+# Для этого блока нужна сдача из SubmissionService.http (блок В4, переменная submissionId).
+
+### Г1. Преподаватель оценивает работу (200)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 92, "comment": "Отличная работа" }
+
+### Г2. Анна получила уведомление об оценке (200, верхнее уведомление: Feedback, 92/100)
+GET {{notificationHost}}/api/notifications
+Authorization: Bearer {{studentToken}}
+
+### Г3. Оценка без комментария: текст без блока комментария (200)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 70 }
+
+### Г4. Проверь, что новое уведомление пришло и текст без «Комментарий преподавателя» (200)
+GET {{notificationHost}}/api/notifications?unreadOnly=true
+Authorization: Bearer {{studentToken}}
+
+# ==========================================================
+# Д. РУЧНАЯ ПРОВЕРКА УСТОЙЧИВОСТИ
+# ==========================================================
+# 1. Останови Сервис уведомлений и повтори запрос Г1:
+#    оценка всё равно сохраняется (ответ 200), в консоли Сервиса сдачи работ
+#    появляется предупреждение «Сервис уведомлений недоступен».
+# 2. Запусти Сервис уведомлений снова. Повторное оценивание отправит новое уведомление.

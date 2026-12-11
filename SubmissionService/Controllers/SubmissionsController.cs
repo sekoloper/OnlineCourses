@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SubmissionService.Auth;
 using SubmissionService.Courses;
+using SubmissionService.Notifications;
 using SubmissionService.Submissions;
 
 namespace SubmissionService.Controllers;
@@ -13,22 +14,31 @@ public class SubmissionsController : ControllerBase
 {
     private readonly ISubmissionRepository _repo;
     private readonly ICourseClient _courses;
+    private readonly INotificationClient _notifications;
 
-    public SubmissionsController(ISubmissionRepository repo, ICourseClient courses)
+    public SubmissionsController(
+        ISubmissionRepository repo,
+        ICourseClient courses,
+        INotificationClient notifications)
     {
         _repo = repo;
         _courses = courses;
+        _notifications = notifications;
     }
 
+    // Токен текущего пользователя (после [Authorize] заголовок точно есть) передаётся Сервису курса
     private string AccessToken => Request.Headers.Authorization.ToString()["Bearer ".Length..];
 
-    
+    // ---------- Студент ----------
+
+    // Сдача решения. Повторная сдача до оценки заменяет решение
     [Authorize(Roles = "Student")]
     [HttpPost]
     public async Task<IActionResult> Submit(SubmitRequest request)
     {
         var studentId = User.GetUserId();
 
+        // Сервис курса проверяет, что студент записан на курс (иначе вернёт 403)
         var assignments = await _courses.GetAssignmentsAsync(request.CourseId, AccessToken);
         var error = MapCourseError(assignments.StatusCode);
         if (error is not null)
@@ -65,10 +75,13 @@ public class SubmissionsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = submission.Id }, ToResponse(submission));
     }
 
+    // Мои сдачи с оценками
     [Authorize(Roles = "Student")]
     [HttpGet("mine")]
     public IActionResult GetMine() =>
         Ok(_repo.GetByStudent(User.GetUserId()).Select(ToResponse).ToList());
+
+    // ---------- Просмотр одной сдачи: студент видит свою, преподаватель сдачи своего курса ----------
 
     [Authorize]
     [HttpGet("{id:guid}")]
@@ -93,6 +106,9 @@ public class SubmissionsController : ControllerBase
         return Ok(ToResponse(submission));
     }
 
+    // ---------- Преподаватель курса или администратор ----------
+
+    // Сдачи курса (и при желании одного задания)
     [Authorize(Roles = "Teacher,Admin")]
     [HttpGet]
     public async Task<IActionResult> GetByCourse([FromQuery] Guid courseId, [FromQuery] Guid? assignmentId)
@@ -107,6 +123,7 @@ public class SubmissionsController : ControllerBase
         return Ok(_repo.GetByCourse(courseId, assignmentId).Select(ToResponse).ToList());
     }
 
+    // Выставление оценки и комментария (повторно оценить можно)
     [Authorize(Roles = "Teacher,Admin")]
     [HttpPost("{id:guid}/grade")]
     public async Task<IActionResult> Grade(Guid id, GradeRequest request)
@@ -125,10 +142,23 @@ public class SubmissionsController : ControllerBase
         submission.GradedAt = DateTime.UtcNow;
         _repo.Save();
 
-        
+        // Уведомляем студента. Оценка уже сохранена, поэтому сбой уведомления её не отменяет
+        var text = string.IsNullOrWhiteSpace(request.Comment)
+            ? $"Ваша работа оценена: {request.Grade}/100."
+            : $"Ваша работа оценена: {request.Grade}/100. Комментарий преподавателя: {request.Comment}";
+
+        await _notifications.SendAsync(submission.StudentId, "Feedback", submission.Id, text, AccessToken);
+
+        // Сообщаем Сервису курса: он сохранит результат и сам определит, завершён ли курс
+        await _courses.RegisterResultAsync(
+            submission.CourseId, submission.StudentId, submission.AssignmentId, request.Grade, AccessToken);
+
         return Ok(ToResponse(submission));
     }
 
+    // ---------- Вспомогательные методы ----------
+
+    // null, если пользователь администратор или преподаватель этого курса. Иначе готовый ответ с ошибкой
     private async Task<IActionResult?> CheckManageAsync(Guid courseId)
     {
         var course = await _courses.GetCourseAsync(courseId, AccessToken);

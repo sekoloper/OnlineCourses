@@ -74,4 +74,19 @@ public class UsersController : ControllerBase
         var user = _users.GetById(id);
         return user is null ? NotFound() : Ok(ToResponse(user));
     }
+    
+    [Authorize]
+    [HttpPut("me")]
+    public IActionResult UpdateMe(UpdateProfileRequest request)
+    {
+        var user = _users.GetById(Guid.Parse(User.FindFirst("sub")!.Value));
+        if (user is null)
+            return NotFound();
+
+        user.DisplayName = request.DisplayName.Trim();
+        _users.Save();
+        return Ok(ToResponse(user));
+    }
+    
+    
 }

@@ -7,6 +7,7 @@ using CourseService.Grading;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using CourseService.Integration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -57,7 +58,15 @@ builder.Services
                     };
                 });
 builder.Services.AddAuthorization();
-
+builder.Services.AddScoped<IAssignmentResultRepository, EfAssignmentResultRepository>();
+builder.Services.AddScoped<CourseProgressService>();
+builder.Services.AddHttpClient<ICertificationClient, CertificationClient>(client =>
+                client.BaseAddress = new Uri(builder.Configuration["Services:CertificationService"]!));
+builder.Services.AddHttpClient<INotificationClient, NotificationClient>(client =>
+                client.BaseAddress = new Uri(builder.Configuration["Services:NotificationService"]!));
+builder.Services.AddScoped<CourseClosingService>();
+builder.Services.AddScoped<CourseStatisticsService>();
+builder.Services.AddHostedService<CourseClosingWorker>();
 
 var app = builder.Build();
 

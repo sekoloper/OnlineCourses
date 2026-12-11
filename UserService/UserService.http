@@ -1,0 +1,66 @@
+@host = http://localhost:5113
+@id = 5f555d8e-9194-482e-835e-1cc798de8b65
+
+### Регистрация
+POST {{host}}/api/Users/register
+Content-Type: application/json
+
+{ "email": "semyon@example.com", "password": "password123", "displayName": "Семён" }
+
+### Повтор регистрации
+POST {{host}}/api/users/register
+Content-Type: application/json
+
+{ "email": "SEMYON@example.com", "password": "password123", "displayName": "Семён" }
+
+### Вход, верный пароль
+POST {{host}}/api/users/login
+Content-Type: application/json
+
+{ "email": "semyon@example.com", "password": "password123" }
+
+> {%
+    client.global.set("token", response.body.token);
+%}
+
+### Короткий пароль
+POST {{host}}/api/users/register
+Content-Type: application/json
+
+{ "email": "bob@example.com", "password": "123", "displayName": "Боб" }
+
+### Без токена (ждём 401)
+GET {{host}}/api/users/me
+
+### С токеном
+GET {{host}}/api/users/me
+Authorization: Bearer {{token}}
+
+### 1. Вход администратора
+POST {{host}}/api/users/login
+Content-Type: application/json
+
+{ "email": "admin@example.com", "password": "Admin12345!" }
+
+> {%
+    client.global.set("adminToken", response.body.token);
+%}
+
+### 2. Создание преподавателя
+POST {{host}}/api/users/teachers
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "email": "teacher@example.com", "password": "teacher12345", "displayName": "Иван Петров" }
+
+### 3. Без токена
+POST {{host}}/api/users/teachers
+Content-Type: application/json
+
+{ "email": "t2@example.com", "password": "teacher12345", "displayName": "Другой" }
+
+### 5. Вход преподавателя
+POST {{host}}/api/users/login
+Content-Type: application/json
+
+{ "email": "teacher@example.com", "password": "teacher12345" }

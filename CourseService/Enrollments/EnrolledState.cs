@@ -12,6 +12,8 @@ public class EnrolledState : IEnrollmentState
     public void Complete(Enrollment enrollment) =>
                     throw new InvalidOperationException("Нельзя завершить курс, который ещё не начат.");
 
-    public void Fail(Enrollment enrollment) =>
-                    throw new InvalidOperationException("Нельзя провалить курс, который ещё не начат.");
+    public void Fail(Enrollment enrollment)
+    {
+        enrollment.State = new FailedState();
+    }
 }

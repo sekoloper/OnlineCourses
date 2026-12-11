@@ -114,6 +114,37 @@ namespace CourseService.Migrations
                     b.UseTphMappingStrategy();
                 });
 
+            modelBuilder.Entity("CourseService.Enrollments.AssignmentResult", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Grade")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("AssignmentId", "StudentId")
+                        .IsUnique();
+
+                    b.ToTable("AssignmentResults");
+                });
+
             modelBuilder.Entity("CourseService.Enrollments.Enrollment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -178,6 +209,15 @@ namespace CourseService.Migrations
                         .WithMany("Materials")
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("CourseService.Enrollments.AssignmentResult", b =>
+                {
+                    b.HasOne("CourseService.Courses.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CourseService.Enrollments.Enrollment", b =>

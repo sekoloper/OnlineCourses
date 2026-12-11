@@ -1,0 +1,104 @@
+# Проверка Сервиса сертификации.
+# Сначала пройди CourseProgress.http полностью: Анна и Боб завершат курс,
+# и Сервис курса сам выдаст им удостоверения и отправит уведомления.
+# Нужны сервисы: пользователя (5113), курса (5112), сдачи работ (5114), уведомлений (5115), сертификации (5116).
+
+@certHost = http://localhost:5116
+@notificationHost = http://localhost:5115
+
+### 1. Анна видит своё удостоверение (200, один элемент)
+GET {{certHost}}/api/certificates
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.global.set("certId", response.body[0].id);
+%}
+
+### 2. Боб видит своё удостоверение (200, один элемент)
+GET {{certHost}}/api/certificates
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.global.set("cert2Id", response.body[0].id);
+%}
+
+### 3. Анна открывает своё (200, имя взято из Сервиса пользователя)
+GET {{certHost}}/api/certificates/{{certId}}
+Authorization: Bearer {{studentToken}}
+
+### 4. Боб пытается открыть чужое (403)
+GET {{certHost}}/api/certificates/{{certId}}
+Authorization: Bearer {{student2Token}}
+
+### 5. Администратор видит любое (200)
+GET {{certHost}}/api/certificates/{{certId}}
+Authorization: Bearer {{adminToken}}
+
+### 6. Преподаватель не владелец (403)
+GET {{certHost}}/api/certificates/{{certId}}
+Authorization: Bearer {{teacherToken}}
+
+### 7. Без токена (401)
+GET {{certHost}}/api/certificates/{{certId}}
+
+### 8. Несуществующее удостоверение (404)
+GET {{certHost}}/api/certificates/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{studentToken}}
+
+### 9. Скачивание файла (200, текстовый файл с именем студента и курсом)
+GET {{certHost}}/api/certificates/{{certId}}/download
+Authorization: Bearer {{studentToken}}
+
+### 10. Скачать чужое (403)
+GET {{certHost}}/api/certificates/{{certId}}/download
+Authorization: Bearer {{student2Token}}
+
+### 11. Преподаватель не видит список «мои удостоверения» (403)
+GET {{certHost}}/api/certificates
+Authorization: Bearer {{teacherToken}}
+
+### 12. Повторная выдача безопасна (200, тот же id, что в запросе 1)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "studentId": "{{studentId}}", "courseId": "{{progCourseId}}", "courseTitle": "Курс для проверки завершения", "finalGrade": 70 }
+
+### 13. Студент не может выдавать удостоверения (403)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "studentId": "{{studentId}}", "courseId": "{{progCourseId}}", "courseTitle": "Курс", "finalGrade": 100 }
+
+### 14. Получатель не студент (400)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "studentId": "{{teacherId}}", "courseId": "{{progCourseId}}", "courseTitle": "Курс", "finalGrade": 80 }
+
+### 15. Несуществующий студент (400)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "studentId": "00000000-0000-0000-0000-000000000001", "courseId": "{{progCourseId}}", "courseTitle": "Курс", "finalGrade": 80 }
+
+### 16. Итоговая оценка 101 (400)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "studentId": "{{studentId}}", "courseId": "{{progCourseId}}", "courseTitle": "Курс", "finalGrade": 101 }
+
+### 17. Пустое название курса (400)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "studentId": "{{studentId}}", "courseId": "{{progCourseId}}", "courseTitle": "", "finalGrade": 80 }
+
+### 18. Анна получила уведомление о завершении курса (200, есть элемент с типом CourseCompleted)
+GET {{notificationHost}}/api/notifications
+Authorization: Bearer {{studentToken}}

@@ -1,0 +1,234 @@
+# Сценарий: оценка за работу доходит до Сервиса курса, и он сам завершает курс.
+# Токены берутся из глобальных переменных SubmissionService.http: сначала пройди в нём блок А (токены).
+# Должны работать сервисы: пользователя (5113), курса (5112), сдачи работ (5114), уведомлений (5115).
+
+@userHost = http://localhost:5113
+@courseHost = http://localhost:5112
+@submissionHost = http://localhost:5114
+
+# ==========================================================
+# А. ПОДГОТОВКА: курс с двумя заданиями, две записанные студентки
+# ==========================================================
+
+### А1. Вход Боба, нужен его id (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "bob@example.com", "password": "password123" }
+
+> {%
+    client.global.set("student2Id", response.body.user.id);
+%}
+
+### А2. Преподаватель создаёт курс с проходным баллом 60 (201)
+POST {{courseHost}}/api/Courses
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Курс для проверки завершения", "description": "Два задания", "topic": "Тестирование",
+  "startDate": "2026-12-01", "endDate": "2027-03-01", "passingScore": 60 }
+
+> {%
+    client.global.set("progCourseId", response.body.id);
+%}
+
+### А3. Задание 1 (201)
+POST {{courseHost}}/api/Courses/{{progCourseId}}/assignments
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Задание 1", "description": "Первое", "deadline": "2027-02-01" }
+
+> {%
+    client.global.set("progA1", response.body.id);
+%}
+
+### А4. Задание 2 (201)
+POST {{courseHost}}/api/Courses/{{progCourseId}}/assignments
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Задание 2", "description": "Второе", "deadline": "2027-02-01" }
+
+> {%
+    client.global.set("progA2", response.body.id);
+%}
+
+### А5. Анна записывается на курс (201)
+POST {{courseHost}}/api/Enrollments
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{progCourseId}}" }
+
+> {%
+    client.global.set("progEnrollmentId", response.body.id);
+%}
+
+### А6. Боб записывается на курс (201)
+POST {{courseHost}}/api/Enrollments
+Content-Type: application/json
+Authorization: Bearer {{student2Token}}
+
+{ "courseId": "{{progCourseId}}" }
+
+> {%
+    client.global.set("progEnrollment2Id", response.body.id);
+%}
+
+### А7. Запись Анны только что создана, работ ещё нет (200, status = enrolled)
+GET {{courseHost}}/api/Enrollments/{{progEnrollmentId}}
+Authorization: Bearer {{studentToken}}
+
+# ==========================================================
+# Б. СКВОЗНОЙ СЦЕНАРИЙ АННЫ: сдача, оценка, автоматическое завершение
+# ==========================================================
+
+### Б1. Анна сдаёт задание 1 (201)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{progCourseId}}", "assignmentId": "{{progA1}}", "content": "Решение 1" }
+
+> {%
+    client.global.set("progSubmission1", response.body.id);
+%}
+
+### Б2. Анна сдаёт задание 2 (201)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{progCourseId}}", "assignmentId": "{{progA2}}", "content": "Решение 2" }
+
+> {%
+    client.global.set("progSubmission2", response.body.id);
+%}
+
+### Б3. Преподаватель оценивает первую работу: 50 (200)
+POST {{submissionHost}}/api/submissions/{{progSubmission1}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 50, "comment": "Есть над чем поработать" }
+
+### Б4. Первая оценка означает, что студент начал курс (200, status = inProgress)
+GET {{courseHost}}/api/Enrollments/{{progEnrollmentId}}
+Authorization: Bearer {{studentToken}}
+
+### Б5. Преподаватель оценивает вторую работу: 90 (200). Среднее 70 не ниже 60, курс завершается
+POST {{submissionHost}}/api/submissions/{{progSubmission2}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 90, "comment": "Отлично" }
+
+### Б6. Курс завершён автоматически (200, status = completed)
+GET {{courseHost}}/api/Enrollments/{{progEnrollmentId}}
+Authorization: Bearer {{studentToken}}
+
+### Б7. Пересмотр оценки после завершения: результат обновляется, статус не меняется (200)
+POST {{submissionHost}}/api/submissions/{{progSubmission1}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 10, "comment": "Пересмотр" }
+
+### Б8. Статус по-прежнему completed (200)
+GET {{courseHost}}/api/Enrollments/{{progEnrollmentId}}
+Authorization: Bearer {{studentToken}}
+
+# ==========================================================
+# В. СЦЕНАРИЙ БОБА: напрямую через API результатов, граничные значения
+# ==========================================================
+# Среднее по двум заданиям, проходной балл 60.
+
+### В1. Оценка 0 за задание 1, граница допустима (200, allAssignmentsGraded = false, status = inProgress)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 0 }
+
+### В2. Оценка 100 за задание 2 (200, allAssignmentsGraded = true, finalGrade = 50, completed = false)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA2}}", "grade": 100 }
+
+### В3. Пересмотр первой оценки: 20. Среднее ровно 60, граница проходного балла (200, completed = true)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 20 }
+
+### В4. Запись Боба завершена (200, status = completed)
+GET {{courseHost}}/api/Enrollments/{{progEnrollment2Id}}
+Authorization: Bearer {{student2Token}}
+
+### В5. Ещё одна оценка после завершения не завершает курс повторно (200, completed = false, status = completed)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA2}}", "grade": 95 }
+
+
+### Г1. Оценка выше границы 101 (400)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 101 }
+
+### Г2. Оценка ниже границы -1 (400)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": -1 }
+
+### Г3. Задание не из этого курса (404)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "00000000-0000-0000-0000-000000000001", "grade": 80 }
+
+### Г4. Студент не записан на курс (404)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "00000000-0000-0000-0000-000000000002", "assignmentId": "{{progA1}}", "grade": 80 }
+
+### Г5. Курс не существует (404)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "00000000-0000-0000-0000-000000000001", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 80 }
+
+### Г6. Чужой преподаватель (403)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacher2Token}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 80 }
+
+### Г7. Студент не может вносить результаты (403)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{studentId}}", "assignmentId": "{{progA1}}", "grade": 100 }
+
+### Г8. Без токена (401)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 80 }
+

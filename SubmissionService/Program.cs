@@ -1,6 +1,7 @@
 using System.Text;
 using SubmissionService.Courses;
 using SubmissionService.Submissions;
+using SubmissionService.Notifications;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -38,7 +39,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddScoped<ISubmissionRepository, EfSubmissionRepository>();
 builder.Services.AddHttpClient<ICourseClient, CourseClient>(client =>
                 client.BaseAddress = new Uri(builder.Configuration["Services:CourseService"]!));
-
+builder.Services.AddHttpClient<INotificationClient, NotificationClient>(client =>
+                client.BaseAddress = new Uri(builder.Configuration["Services:NotificationService"]!));
 
 var app = builder.Build();
 

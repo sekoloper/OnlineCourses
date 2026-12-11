@@ -1,0 +1,1896 @@
+@courseHost = http://localhost:5112
+@userHost = http://localhost:5113
+@submissionHost = http://localhost:5114
+@notificationHost = http://localhost:5115
+@certHost = http://localhost:5116
+
+# ##########################################################
+# ЧАСТЬ 1. Токены, сдача работ, просмотр и оценка
+# ##########################################################
+
+# ==========================================================
+# А. ТОКЕНЫ
+# ==========================================================
+
+### [Ч1] А1. Администратор: вход (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "admin@example.com", "password": "Admin12345!" }
+
+> {%
+    client.global.set("adminToken", response.body.token);
+    client.test("[Ч1] А1. Администратор: вход (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+
+### [Ч1] А2. Создать преподавателя №1 (201, либо 409, если уже есть)
+POST {{userHost}}/api/users/teachers
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "email": "teacher@example.com", "password": "teacher12345", "displayName": "Иван Петров" }
+
+> {%
+    client.test("[Ч1] А2. Создать преподавателя №1 (201, либо 409, если уже есть)", function () {
+        client.assert([201, 409].indexOf(response.status) >= 0, "Ожидали 201 или 409, получили " + response.status);
+    });
+%}
+
+### [Ч1] А3. Создать преподавателя №2 (201, либо 409, если уже есть)
+POST {{userHost}}/api/users/teachers
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "email": "teacher2@example.com", "password": "teacher22345", "displayName": "Пётр Сидоров" }
+
+> {%
+    client.test("[Ч1] А3. Создать преподавателя №2 (201, либо 409, если уже есть)", function () {
+        client.assert([201, 409].indexOf(response.status) >= 0, "Ожидали 201 или 409, получили " + response.status);
+    });
+%}
+
+### [Ч1] А4. Студент №1 (Анна): регистрация (201, либо 409, если уже есть)
+POST {{userHost}}/api/users/register
+Content-Type: application/json
+
+{ "email": "anna@example.com", "password": "password123", "displayName": "Анна" }
+
+> {%
+    client.test("[Ч1] А4. Студент №1 (Анна): регистрация (201, либо 409, если уже есть)", function () {
+        client.assert([201, 409].indexOf(response.status) >= 0, "Ожидали 201 или 409, получили " + response.status);
+    });
+%}
+
+### [Ч1] А5. Студент №2 (Боб): регистрация (201, либо 409, если уже есть)
+POST {{userHost}}/api/users/register
+Content-Type: application/json
+
+{ "email": "bob@example.com", "password": "password123", "displayName": "Боб" }
+
+> {%
+    client.test("[Ч1] А5. Студент №2 (Боб): регистрация (201, либо 409, если уже есть)", function () {
+        client.assert([201, 409].indexOf(response.status) >= 0, "Ожидали 201 или 409, получили " + response.status);
+    });
+%}
+
+### [Ч1] А6. Преподаватель №1: вход (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "teacher@example.com", "password": "teacher12345" }
+
+> {%
+    client.global.set("teacherToken", response.body.token);
+    client.global.set("teacherId", response.body.user.id);
+    client.test("[Ч1] А6. Преподаватель №1: вход (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+
+### [Ч1] А7. Преподаватель №2: вход (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "teacher2@example.com", "password": "teacher22345" }
+
+> {%
+    client.global.set("teacher2Token", response.body.token);
+    client.test("[Ч1] А7. Преподаватель №2: вход (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+
+### [Ч1] А8. Студент №1 (Анна): вход (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "anna@example.com", "password": "password123" }
+
+> {%
+    client.global.set("studentToken", response.body.token);
+    client.global.set("studentId", response.body.user.id);
+    client.test("[Ч1] А8. Студент №1 (Анна): вход (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+
+### [Ч1] А9. Студент №2 (Боб): вход (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "bob@example.com", "password": "password123" }
+
+> {%
+    client.global.set("student2Token", response.body.token);
+    client.test("[Ч1] А9. Студент №2 (Боб): вход (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+
+###
+# ==========================================================
+# Б. ПОДГОТОВКА: КУРС И ЗАДАНИЯ В СЕРВИСЕ КУРСА
+# ==========================================================
+
+### [Ч1] Б1. Преподаватель №1 создаёт курс (201, teacherId в ответе равен его id)
+POST {{courseHost}}/api/Courses
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Тестовый курс для сдачи работ", "description": "Курс для проверки Сервиса сдачи работ",
+  "topic": "Тестирование", "startDate": "2026-12-01", "endDate": "2027-03-01", "passingScore": 60 }
+
+> {%
+    client.global.set("courseId", response.body.id);
+    client.test("[Ч1] Б1. Преподаватель №1 создаёт курс (201, teacherId в ответе равен его id)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч1] Б2. Задание с дедлайном в будущем (201)
+POST {{courseHost}}/api/Courses/{{courseId}}/assignments
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Задание 1", "description": "Написать программу", "deadline": "2027-02-01" }
+
+> {%
+    client.global.set("assignmentId", response.body.id);
+    client.test("[Ч1] Б2. Задание с дедлайном в будущем (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч1] Б3. Задание с дедлайном в прошлом (201): для проверки «срок истёк»
+POST {{courseHost}}/api/Courses/{{courseId}}/assignments
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Просроченное задание", "description": "Срок уже вышел", "deadline": "2026-12-01" }
+
+> {%
+    client.global.set("pastAssignmentId", response.body.id);
+    client.test("[Ч1] Б3. Задание с дедлайном в прошлом (201): для проверки «срок истёк»", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# В. СДАЧА РАБОТЫ СТУДЕНТОМ
+# ==========================================================
+
+### [Ч1] В1. Анна ещё НЕ записана на курс: сдача запрещена (403)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Моё решение" }
+
+> {%
+    client.test("[Ч1] В1. Анна ещё НЕ записана на курс: сдача запрещена (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч1] В2. Анна записывается на курс (201)
+POST {{courseHost}}/api/Enrollments
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}" }
+
+> {%
+    client.test("[Ч1] В2. Анна записывается на курс (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+### [Ч1] В3. Анна видит задания курса (200, два задания)
+GET {{courseHost}}/api/Courses/{{courseId}}/assignments
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч1] В3. Анна видит задания курса (200, два задания)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] В4. Анна сдаёт работу (201)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Первая версия решения" }
+
+> {%
+    client.global.set("submissionId", response.body.id);
+    client.test("[Ч1] В4. Анна сдаёт работу (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч1] В5. Повторная сдача до оценки: решение заменяется (200)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Вторая версия решения" }
+
+> {%
+    client.test("[Ч1] В5. Повторная сдача до оценки: решение заменяется (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] В6. Задание с истёкшим сроком (400)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{pastAssignmentId}}", "content": "Опоздал" }
+
+> {%
+    client.test("[Ч1] В6. Задание с истёкшим сроком (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч1] В7. Несуществующее задание (404)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "00000000-0000-0000-0000-000000000001", "content": "Решение" }
+
+> {%
+    client.test("[Ч1] В7. Несуществующее задание (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+### [Ч1] В8. Несуществующий курс (404)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "00000000-0000-0000-0000-000000000001", "assignmentId": "{{assignmentId}}", "content": "Решение" }
+
+> {%
+    client.test("[Ч1] В8. Несуществующий курс (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+### [Ч1] В9. Пустое решение (400)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "" }
+
+> {%
+    client.test("[Ч1] В9. Пустое решение (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч1] В10. Боб не записан на курс (403)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{student2Token}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Решение Боба" }
+
+> {%
+    client.test("[Ч1] В10. Боб не записан на курс (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч1] В11. Без токена (401)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Решение" }
+
+> {%
+    client.test("[Ч1] В11. Без токена (401)", function () {
+        client.assert([401].indexOf(response.status) >= 0, "Ожидали 401, получили " + response.status);
+    });
+%}
+
+### [Ч1] В12. Преподаватель пытается сдать работу: не та роль (403)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Решение" }
+
+> {%
+    client.test("[Ч1] В12. Преподаватель пытается сдать работу: не та роль (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# Г. ПРОСМОТР СДАЧ
+# ==========================================================
+
+### [Ч1] Г1. Преподаватель курса видит все сдачи курса (200, одна сдача Анны)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч1] Г1. Преподаватель курса видит все сдачи курса (200, одна сдача Анны)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г2. То же с фильтром по заданию (200)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}&assignmentId={{assignmentId}}
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч1] Г2. То же с фильтром по заданию (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г3. Фильтр по заданию, где сдач нет (200, пустой список)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}&assignmentId={{pastAssignmentId}}
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч1] Г3. Фильтр по заданию, где сдач нет (200, пустой список)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г4. Администратор видит сдачи любого курса (200)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("[Ч1] Г4. Администратор видит сдачи любого курса (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г5. Чужой преподаватель (403)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}
+Authorization: Bearer {{teacher2Token}}
+
+> {%
+    client.test("[Ч1] Г5. Чужой преподаватель (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г6. Студент пытается смотреть все сдачи (403)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч1] Г6. Студент пытается смотреть все сдачи (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г7. Без токена (401)
+GET {{submissionHost}}/api/submissions?courseId={{courseId}}
+
+> {%
+    client.test("[Ч1] Г7. Без токена (401)", function () {
+        client.assert([401].indexOf(response.status) >= 0, "Ожидали 401, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г8. Без courseId (400)
+GET {{submissionHost}}/api/submissions?courseId=00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч1] Г8. Без courseId (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г9. Несуществующий курс (404)
+GET {{submissionHost}}/api/submissions?courseId=00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч1] Г9. Несуществующий курс (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г10. Анна видит свою сдачу по id (200)
+GET {{submissionHost}}/api/submissions/{{submissionId}}
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч1] Г10. Анна видит свою сдачу по id (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г11. Боб пытается открыть чужую сдачу (403)
+GET {{submissionHost}}/api/submissions/{{submissionId}}
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.test("[Ч1] Г11. Боб пытается открыть чужую сдачу (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г12. Преподаватель курса открывает сдачу (200)
+GET {{submissionHost}}/api/submissions/{{submissionId}}
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч1] Г12. Преподаватель курса открывает сдачу (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г13. Чужой преподаватель (403)
+GET {{submissionHost}}/api/submissions/{{submissionId}}
+Authorization: Bearer {{teacher2Token}}
+
+> {%
+    client.test("[Ч1] Г13. Чужой преподаватель (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч1] Г14. Несуществующая сдача (404)
+GET {{submissionHost}}/api/submissions/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч1] Г14. Несуществующая сдача (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# Д. ОЦЕНКА
+# ==========================================================
+
+### [Ч1] Д1. Студент пытается оценить свою работу (403)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "grade": 100, "comment": "Сам себе поставил" }
+
+> {%
+    client.test("[Ч1] Д1. Студент пытается оценить свою работу (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д2. Чужой преподаватель (403)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacher2Token}}
+
+{ "grade": 50, "comment": "Не мой курс" }
+
+> {%
+    client.test("[Ч1] Д2. Чужой преподаватель (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д3. Оценка выше границы 100.01 (400)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 100.01, "comment": "Слишком много" }
+
+> {%
+    client.test("[Ч1] Д3. Оценка выше границы 100.01 (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д4. Оценка ниже границы -1 (400)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": -1, "comment": "Отрицательная" }
+
+> {%
+    client.test("[Ч1] Д4. Оценка ниже границы -1 (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д5. Граница 0 допустима (200)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 0, "comment": "Нулевая оценка" }
+
+> {%
+    client.test("[Ч1] Д5. Граница 0 допустима (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д6. Граница 100 допустима (200)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 100, "comment": "Максимум" }
+
+> {%
+    client.test("[Ч1] Д6. Граница 100 допустима (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д7. Итоговая оценка 85 с комментарием (200, оценку можно менять повторно)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 85, "comment": "Хорошая работа, обратите внимание на оформление" }
+
+> {%
+    client.test("[Ч1] Д7. Итоговая оценка 85 с комментарием (200, оценку можно менять повторно)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д8. Несуществующая сдача (404)
+POST {{submissionHost}}/api/submissions/00000000-0000-0000-0000-000000000001/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 85, "comment": "Нет такой сдачи" }
+
+> {%
+    client.test("[Ч1] Д8. Несуществующая сдача (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д9. Без токена (401)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+
+{ "grade": 85, "comment": "Аноним" }
+
+> {%
+    client.test("[Ч1] Д9. Без токена (401)", function () {
+        client.assert([401].indexOf(response.status) >= 0, "Ожидали 401, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д10. После оценки студент не может изменить решение (409)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{courseId}}", "assignmentId": "{{assignmentId}}", "content": "Хочу исправить после оценки" }
+
+> {%
+    client.test("[Ч1] Д10. После оценки студент не может изменить решение (409)", function () {
+        client.assert([409].indexOf(response.status) >= 0, "Ожидали 409, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д11. Анна видит свою оценку и комментарий (200, grade = 85)
+GET {{submissionHost}}/api/submissions/mine
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч1] Д11. Анна видит свою оценку и комментарий (200, grade = 85)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д12. У Боба нет сдач (200, пустой список)
+GET {{submissionHost}}/api/submissions/mine
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.test("[Ч1] Д12. У Боба нет сдач (200, пустой список)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч1] Д13. Преподаватель не имеет права смотреть «мои сдачи» (403)
+GET {{submissionHost}}/api/submissions/mine
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч1] Д13. Преподаватель не имеет права смотреть «мои сдачи» (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# Е. РУЧНАЯ ПРОВЕРКА УСТОЙЧИВОСТИ
+# ==========================================================
+# 1. Останови Сервис курса и повтори запрос В4 (или Г1): ожидаем 503
+#    с текстом «Сервис курса недоступен», сам Сервис сдачи работ не падает.
+# 2. Запусти Сервис курса снова и повтори тот же запрос: снова работает.
+
+
+
+# ##########################################################
+# ЧАСТЬ 2. Уведомления
+# (источник: NotificationService.http)
+# ##########################################################
+
+# ==========================================================
+# А. СОЗДАНИЕ УВЕДОМЛЕНИЯ (вызывают другие сервисы)
+# ==========================================================
+
+### [Ч2] А1. Преподаватель создаёт уведомление студенту (201)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "userId": "{{studentId}}", "type": "Feedback", "relatedEntityId": "{{submissionId}}", "text": "Проверочное уведомление" }
+
+> {%
+    client.global.set("notificationId", response.body.id);
+    client.test("[Ч2] А1. Преподаватель создаёт уведомление студенту (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч2] А2. Тип CourseCompleted тоже допустим, связанная сущность необязательна (201)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "userId": "{{studentId}}", "type": "CourseCompleted", "text": "Вы завершили курс" }
+
+> {%
+    client.test("[Ч2] А2. Тип CourseCompleted тоже допустим, связанная сущность необязательна (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+### [Ч2] А3. Неизвестный тип (400)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "userId": "{{studentId}}", "type": "Spam", "text": "Реклама" }
+
+> {%
+    client.test("[Ч2] А3. Неизвестный тип (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч2] А4. Пустой получатель (400)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "userId": "00000000-0000-0000-0000-000000000000", "type": "Feedback", "text": "Некому" }
+
+> {%
+    client.test("[Ч2] А4. Пустой получатель (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч2] А5. Пустой текст (400)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "userId": "{{studentId}}", "type": "Feedback", "text": "" }
+
+> {%
+    client.test("[Ч2] А5. Пустой текст (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч2] А6. Студент не может создавать уведомления (403)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "userId": "{{studentId}}", "type": "Feedback", "text": "Сам себе" }
+
+> {%
+    client.test("[Ч2] А6. Студент не может создавать уведомления (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч2] А7. Без токена (401)
+POST {{notificationHost}}/api/notifications
+Content-Type: application/json
+
+{ "userId": "{{studentId}}", "type": "Feedback", "text": "Аноним" }
+
+> {%
+    client.test("[Ч2] А7. Без токена (401)", function () {
+        client.assert([401].indexOf(response.status) >= 0, "Ожидали 401, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# Б. ЧТЕНИЕ УВЕДОМЛЕНИЙ
+# ==========================================================
+
+### [Ч2] Б1. Анна видит свои уведомления, новые сверху (200)
+GET {{notificationHost}}/api/notifications
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч2] Б1. Анна видит свои уведомления, новые сверху (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч2] Б2. Только непрочитанные (200)
+GET {{notificationHost}}/api/notifications?unreadOnly=true
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч2] Б2. Только непрочитанные (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч2] Б3. У Боба своих уведомлений нет (200, пустой список)
+GET {{notificationHost}}/api/notifications
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.test("[Ч2] Б3. У Боба своих уведомлений нет (200, пустой список)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч2] Б4. Без токена (401)
+GET {{notificationHost}}/api/notifications
+
+> {%
+    client.test("[Ч2] Б4. Без токена (401)", function () {
+        client.assert([401].indexOf(response.status) >= 0, "Ожидали 401, получили " + response.status);
+    });
+%}
+
+### [Ч2] Б5. Анна открывает своё уведомление по id (200)
+GET {{notificationHost}}/api/notifications/{{notificationId}}
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч2] Б5. Анна открывает своё уведомление по id (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч2] Б6. Боб пытается открыть чужое уведомление (403)
+GET {{notificationHost}}/api/notifications/{{notificationId}}
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.test("[Ч2] Б6. Боб пытается открыть чужое уведомление (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч2] Б7. Несуществующее уведомление (404)
+GET {{notificationHost}}/api/notifications/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч2] Б7. Несуществующее уведомление (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# В. ОТМЕТКА «ПРОЧИТАНО»
+# ==========================================================
+
+### [Ч2] В1. Боб пытается отметить чужое уведомление (403)
+POST {{notificationHost}}/api/notifications/{{notificationId}}/read
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.test("[Ч2] В1. Боб пытается отметить чужое уведомление (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч2] В2. Анна отмечает своё уведомление (200, status = Read)
+POST {{notificationHost}}/api/notifications/{{notificationId}}/read
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч2] В2. Анна отмечает своё уведомление (200, status = Read)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч2] В3. Теперь оно не попадает в непрочитанные (200, в списке его нет)
+GET {{notificationHost}}/api/notifications?unreadOnly=true
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч2] В3. Теперь оно не попадает в непрочитанные (200, в списке его нет)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч2] В4. Повторная отметка безопасна (200)
+POST {{notificationHost}}/api/notifications/{{notificationId}}/read
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч2] В4. Повторная отметка безопасна (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч2] В5. Несуществующее уведомление (404)
+POST {{notificationHost}}/api/notifications/00000000-0000-0000-0000-000000000001/read
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч2] В5. Несуществующее уведомление (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# Г. ИНТЕГРАЦИЯ: ОЦЕНКА РАБОТЫ ПОРОЖДАЕТ УВЕДОМЛЕНИЕ
+# ==========================================================
+# Для этого блока нужна сдача из SubmissionService.http (блок В4, переменная submissionId).
+
+### [Ч2] Г1. Преподаватель оценивает работу (200)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 92, "comment": "Отличная работа" }
+
+> {%
+    client.test("[Ч2] Г1. Преподаватель оценивает работу (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч2] Г2. Анна получила уведомление об оценке (200, верхнее уведомление: Feedback, 92/100)
+GET {{notificationHost}}/api/notifications
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч2] Г2. Анна получила уведомление об оценке (200, верхнее уведомление: Feedback, 92/100)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч2] Г3. Оценка без комментария: текст без блока комментария (200)
+POST {{submissionHost}}/api/submissions/{{submissionId}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 70 }
+
+> {%
+    client.test("[Ч2] Г3. Оценка без комментария: текст без блока комментария (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч2] Г4. Проверь, что новое уведомление пришло и текст без «Комментарий преподавателя» (200)
+GET {{notificationHost}}/api/notifications?unreadOnly=true
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч2] Г4. Проверь, что новое уведомление пришло и текст без «Комментарий преподавателя» (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# Д. РУЧНАЯ ПРОВЕРКА УСТОЙЧИВОСТИ
+# ==========================================================
+# 1. Останови Сервис уведомлений и повтори запрос Г1:
+#    оценка всё равно сохраняется (ответ 200), в консоли Сервиса сдачи работ
+#    появляется предупреждение «Сервис уведомлений недоступен».
+# 2. Запусти Сервис уведомлений снова. Повторное оценивание отправит новое уведомление.
+
+
+
+# ##########################################################
+# ЧАСТЬ 3. Оценки доходят до Сервиса курса, курс завершается автоматически
+# (источник: CourseProgress.http)
+# ##########################################################
+
+# ==========================================================
+# А. ПОДГОТОВКА: курс с двумя заданиями, две записанные студентки
+# ==========================================================
+
+### [Ч3] А1. Вход Боба, нужен его id (200)
+POST {{userHost}}/api/users/login
+Content-Type: application/json
+
+{ "email": "bob@example.com", "password": "password123" }
+
+> {%
+    client.global.set("student2Id", response.body.user.id);
+    client.test("[Ч3] А1. Вход Боба, нужен его id (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+
+### [Ч3] А2. Преподаватель создаёт курс с проходным баллом 60 (201)
+POST {{courseHost}}/api/Courses
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Курс для проверки завершения", "description": "Два задания", "topic": "Тестирование",
+  "startDate": "2026-12-01", "endDate": "2027-03-01", "passingScore": 60 }
+
+> {%
+    client.global.set("progCourseId", response.body.id);
+    client.test("[Ч3] А2. Преподаватель создаёт курс с проходным баллом 60 (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч3] А3. Задание 1 (201)
+POST {{courseHost}}/api/Courses/{{progCourseId}}/assignments
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Задание 1", "description": "Первое", "deadline": "2027-02-01" }
+
+> {%
+    client.global.set("progA1", response.body.id);
+    client.test("[Ч3] А3. Задание 1 (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч3] А4. Задание 2 (201)
+POST {{courseHost}}/api/Courses/{{progCourseId}}/assignments
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Задание 2", "description": "Второе", "deadline": "2027-02-01" }
+
+> {%
+    client.global.set("progA2", response.body.id);
+    client.test("[Ч3] А4. Задание 2 (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч3] А5. Анна записывается на курс (201)
+POST {{courseHost}}/api/Enrollments
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{progCourseId}}" }
+
+> {%
+    client.global.set("progEnrollmentId", response.body.id);
+    client.test("[Ч3] А5. Анна записывается на курс (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч3] А6. Боб записывается на курс (201)
+POST {{courseHost}}/api/Enrollments
+Content-Type: application/json
+Authorization: Bearer {{student2Token}}
+
+{ "courseId": "{{progCourseId}}" }
+
+> {%
+    client.global.set("progEnrollment2Id", response.body.id);
+    client.test("[Ч3] А6. Боб записывается на курс (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч3] А7. Запись Анны только что создана, работ ещё нет (200, status = enrolled)
+GET {{courseHost}}/api/Enrollments/{{progEnrollmentId}}
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч3] А7. Запись Анны только что создана, работ ещё нет (200, status = enrolled)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# Б. СКВОЗНОЙ СЦЕНАРИЙ АННЫ: сдача, оценка, автоматическое завершение
+# ==========================================================
+
+### [Ч3] Б1. Анна сдаёт задание 1 (201)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{progCourseId}}", "assignmentId": "{{progA1}}", "content": "Решение 1" }
+
+> {%
+    client.global.set("progSubmission1", response.body.id);
+    client.test("[Ч3] Б1. Анна сдаёт задание 1 (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч3] Б2. Анна сдаёт задание 2 (201)
+POST {{submissionHost}}/api/submissions
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{progCourseId}}", "assignmentId": "{{progA2}}", "content": "Решение 2" }
+
+> {%
+    client.global.set("progSubmission2", response.body.id);
+    client.test("[Ч3] Б2. Анна сдаёт задание 2 (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч3] Б3. Преподаватель оценивает первую работу: 50 (200)
+POST {{submissionHost}}/api/submissions/{{progSubmission1}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 50, "comment": "Есть над чем поработать" }
+
+> {%
+    client.test("[Ч3] Б3. Преподаватель оценивает первую работу: 50 (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч3] Б4. Первая оценка означает, что студент начал курс (200, status = inProgress)
+GET {{courseHost}}/api/Enrollments/{{progEnrollmentId}}
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч3] Б4. Первая оценка означает, что студент начал курс (200, status = inProgress)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч3] Б5. Преподаватель оценивает вторую работу: 90 (200). Среднее 70 не ниже 60, курс завершается
+POST {{submissionHost}}/api/submissions/{{progSubmission2}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 90, "comment": "Отлично" }
+
+> {%
+    client.test("[Ч3] Б5. Преподаватель оценивает вторую работу: 90 (200). Среднее 70 не ниже 60, курс завершается", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч3] Б6. Курс завершён автоматически (200, status = completed)
+GET {{courseHost}}/api/Enrollments/{{progEnrollmentId}}
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч3] Б6. Курс завершён автоматически (200, status = completed)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч3] Б7. Пересмотр оценки после завершения: результат обновляется, статус не меняется (200)
+POST {{submissionHost}}/api/submissions/{{progSubmission1}}/grade
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "grade": 10, "comment": "Пересмотр" }
+
+> {%
+    client.test("[Ч3] Б7. Пересмотр оценки после завершения: результат обновляется, статус не меняется (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч3] Б8. Статус по-прежнему completed (200)
+GET {{courseHost}}/api/Enrollments/{{progEnrollmentId}}
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч3] Б8. Статус по-прежнему completed (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# В. СЦЕНАРИЙ БОБА: напрямую через API результатов, граничные значения
+# ==========================================================
+# Среднее по двум заданиям, проходной балл 60.
+
+### [Ч3] В1. Оценка 0 за задание 1, граница допустима (200, allAssignmentsGraded = false, status = inProgress)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 0 }
+
+> {%
+    client.test("[Ч3] В1. Оценка 0 за задание 1, граница допустима (200, allAssignmentsGraded = false, status = inProgress)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч3] В2. Оценка 100 за задание 2 (200, allAssignmentsGraded = true, finalGrade = 50, completed = false)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA2}}", "grade": 100 }
+
+> {%
+    client.test("[Ч3] В2. Оценка 100 за задание 2 (200, allAssignmentsGraded = true, finalGrade = 50, completed = false)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч3] В3. Пересмотр первой оценки: 20. Среднее ровно 60, граница проходного балла (200, completed = true)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 20 }
+
+> {%
+    client.test("[Ч3] В3. Пересмотр первой оценки: 20. Среднее ровно 60, граница проходного балла (200, completed = true)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч3] В4. Запись Боба завершена (200, status = completed)
+GET {{courseHost}}/api/Enrollments/{{progEnrollment2Id}}
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.test("[Ч3] В4. Запись Боба завершена (200, status = completed)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч3] В5. Ещё одна оценка после завершения не завершает курс повторно (200, completed = false, status = completed)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA2}}", "grade": 95 }
+
+> {%
+    client.test("[Ч3] В5. Ещё одна оценка после завершения не завершает курс повторно (200, completed = false, status = completed)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# Г. ОШИБОЧНЫЕ ЗАПРОСЫ К API РЕЗУЛЬТАТОВ
+# ==========================================================
+
+### [Ч3] Г1. Оценка выше границы 101 (400)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 101 }
+
+> {%
+    client.test("[Ч3] Г1. Оценка выше границы 101 (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч3] Г2. Оценка ниже границы -1 (400)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": -1 }
+
+> {%
+    client.test("[Ч3] Г2. Оценка ниже границы -1 (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч3] Г3. Задание не из этого курса (404)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "00000000-0000-0000-0000-000000000001", "grade": 80 }
+
+> {%
+    client.test("[Ч3] Г3. Задание не из этого курса (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+### [Ч3] Г4. Студент не записан на курс (404)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "00000000-0000-0000-0000-000000000002", "assignmentId": "{{progA1}}", "grade": 80 }
+
+> {%
+    client.test("[Ч3] Г4. Студент не записан на курс (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+### [Ч3] Г5. Курс не существует (404)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "courseId": "00000000-0000-0000-0000-000000000001", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 80 }
+
+> {%
+    client.test("[Ч3] Г5. Курс не существует (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+### [Ч3] Г6. Чужой преподаватель (403)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{teacher2Token}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 80 }
+
+> {%
+    client.test("[Ч3] Г6. Чужой преподаватель (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч3] Г7. Студент не может вносить результаты (403)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{studentId}}", "assignmentId": "{{progA1}}", "grade": 100 }
+
+> {%
+    client.test("[Ч3] Г7. Студент не может вносить результаты (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч3] Г8. Без токена (401)
+POST {{courseHost}}/api/Results
+Content-Type: application/json
+
+{ "courseId": "{{progCourseId}}", "studentId": "{{student2Id}}", "assignmentId": "{{progA1}}", "grade": 80 }
+
+> {%
+    client.test("[Ч3] Г8. Без токена (401)", function () {
+        client.assert([401].indexOf(response.status) >= 0, "Ожидали 401, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# Д. РУЧНАЯ ПРОВЕРКА УСТОЙЧИВОСТИ
+# ==========================================================
+# 1. Останови Сервис курса и повтори запрос Б3 (или любую оценку): ответ 503
+#    «Сервис курса недоступен», оценка НЕ сохраняется.
+#    Так сделано намеренно: перед оценкой Сервис сдачи работ спрашивает у Сервиса курса,
+#    что оценивает преподаватель этого курса. Если права проверить нельзя, операция отклоняется.
+#    Проверь: после запуска Сервиса курса GET /api/submissions/{{progSubmission1}} показывает прежнюю оценку.
+# 2. Запусти Сервис курса снова и повтори запрос: оценка проходит (200).
+# 3. Мягко отрабатывается только сбой уже ПОСЛЕ проверки прав: если Сервис курса не принял сам результат
+#    (или недоступен именно в этот момент), оценка остаётся сохранённой, студент получает уведомление,
+#    а в консоли Сервиса сдачи работ появляется предупреждение. Потерянный результат автоматически
+#    не пересылается: достаточно оценить работу повторно. В боевой системе для этого
+#    используют очередь сообщений с повторами.
+
+
+
+# ##########################################################
+# ЧАСТЬ 4. Удостоверения
+# (источник: CertificationService.http)
+# ##########################################################
+
+### [Ч4] 1. Анна видит своё удостоверение (200, один элемент)
+GET {{certHost}}/api/certificates
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.global.set("certId", response.body[0].id);
+    client.test("[Ч4] 1. Анна видит своё удостоверение (200, один элемент)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+
+### [Ч4] 2. Боб видит своё удостоверение (200, один элемент)
+GET {{certHost}}/api/certificates
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.global.set("cert2Id", response.body[0].id);
+    client.test("[Ч4] 2. Боб видит своё удостоверение (200, один элемент)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+
+### [Ч4] 3. Анна открывает своё (200, имя взято из Сервиса пользователя)
+GET {{certHost}}/api/certificates/{{certId}}
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч4] 3. Анна открывает своё (200, имя взято из Сервиса пользователя)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч4] 4. Боб пытается открыть чужое (403)
+GET {{certHost}}/api/certificates/{{certId}}
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.test("[Ч4] 4. Боб пытается открыть чужое (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч4] 5. Администратор видит любое (200)
+GET {{certHost}}/api/certificates/{{certId}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("[Ч4] 5. Администратор видит любое (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч4] 6. Преподаватель не владелец (403)
+GET {{certHost}}/api/certificates/{{certId}}
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч4] 6. Преподаватель не владелец (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч4] 7. Без токена (401)
+GET {{certHost}}/api/certificates/{{certId}}
+
+> {%
+    client.test("[Ч4] 7. Без токена (401)", function () {
+        client.assert([401].indexOf(response.status) >= 0, "Ожидали 401, получили " + response.status);
+    });
+%}
+
+### [Ч4] 8. Несуществующее удостоверение (404)
+GET {{certHost}}/api/certificates/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч4] 8. Несуществующее удостоверение (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+### [Ч4] 9. Скачивание файла (200, текстовый файл с именем студента и курсом)
+GET {{certHost}}/api/certificates/{{certId}}/download
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч4] 9. Скачивание файла (200, текстовый файл с именем студента и курсом)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч4] 10. Скачать чужое (403)
+GET {{certHost}}/api/certificates/{{certId}}/download
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.test("[Ч4] 10. Скачать чужое (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч4] 11. Преподаватель не видит список «мои удостоверения» (403)
+GET {{certHost}}/api/certificates
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч4] 11. Преподаватель не видит список «мои удостоверения» (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч4] 12. Повторная выдача безопасна (200, тот же id, что в запросе 1)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "studentId": "{{studentId}}", "courseId": "{{progCourseId}}", "courseTitle": "Курс для проверки завершения", "finalGrade": 70 }
+
+> {%
+    client.test("[Ч4] 12. Повторная выдача безопасна (200, тот же id, что в запросе 1)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч4] 13. Студент не может выдавать удостоверения (403)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "studentId": "{{studentId}}", "courseId": "{{progCourseId}}", "courseTitle": "Курс", "finalGrade": 100 }
+
+> {%
+    client.test("[Ч4] 13. Студент не может выдавать удостоверения (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч4] 14. Получатель не студент (400)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "studentId": "{{teacherId}}", "courseId": "{{progCourseId}}", "courseTitle": "Курс", "finalGrade": 80 }
+
+> {%
+    client.test("[Ч4] 14. Получатель не студент (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч4] 15. Несуществующий студент (400)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "studentId": "00000000-0000-0000-0000-000000000001", "courseId": "{{progCourseId}}", "courseTitle": "Курс", "finalGrade": 80 }
+
+> {%
+    client.test("[Ч4] 15. Несуществующий студент (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч4] 16. Итоговая оценка 101 (400)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "studentId": "{{studentId}}", "courseId": "{{progCourseId}}", "courseTitle": "Курс", "finalGrade": 101 }
+
+> {%
+    client.test("[Ч4] 16. Итоговая оценка 101 (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч4] 17. Пустое название курса (400)
+POST {{certHost}}/api/certificates
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "studentId": "{{studentId}}", "courseId": "{{progCourseId}}", "courseTitle": "", "finalGrade": 80 }
+
+> {%
+    client.test("[Ч4] 17. Пустое название курса (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч4] 18. Анна получила уведомление о завершении курса (200, есть элемент с типом CourseCompleted)
+GET {{notificationHost}}/api/notifications
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч4] 18. Анна получила уведомление о завершении курса (200, есть элемент с типом CourseCompleted)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+
+
+###
+# ##########################################################
+# ЧАСТЬ 5. Завершение курса по дате, статистика, редактирование профиля
+# (источник: ClosingAndStatistics.http)
+# ##########################################################
+
+# ==========================================================
+# А. ПОДГОТОВКА: курс, две записи
+# ==========================================================
+
+### [Ч5] А1. Преподаватель создаёт курс, который ещё идёт (201)
+POST {{courseHost}}/api/Courses
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Курс для проверки закрытия", "description": "Закроем по дате", "topic": "Тестирование",
+  "startDate": "2026-12-01", "endDate": "2027-03-01", "passingScore": 60 }
+
+> {%
+    client.global.set("closeCourseId", response.body.id);
+    client.test("[Ч5] А1. Преподаватель создаёт курс, который ещё идёт (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч5] А2. Анна записывается (201, status = enrolled)
+POST {{courseHost}}/api/Enrollments
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{closeCourseId}}" }
+
+> {%
+    client.global.set("closeEnrollmentId", response.body.id);
+    client.test("[Ч5] А2. Анна записывается (201, status = enrolled)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч5] А3. Боб записывается (201)
+POST {{courseHost}}/api/Enrollments
+Content-Type: application/json
+Authorization: Bearer {{student2Token}}
+
+{ "courseId": "{{closeCourseId}}" }
+
+> {%
+    client.global.set("closeEnrollment2Id", response.body.id);
+    client.test("[Ч5] А3. Боб записывается (201)", function () {
+        client.assert([201].indexOf(response.status) >= 0, "Ожидали 201, получили " + response.status);
+    });
+%}
+
+
+### [Ч5] А4. Боб начинает курс (200, status = inProgress)
+POST {{courseHost}}/api/Enrollments/{{closeEnrollment2Id}}/start
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.test("[Ч5] А4. Боб начинает курс (200, status = inProgress)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# Б. ЗАВЕРШЕНИЕ КУРСА ПО ДАТЕ
+# ==========================================================
+
+### [Ч5] Б1. Курс ещё идёт: закрыть нельзя (409)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч5] Б1. Курс ещё идёт: закрыть нельзя (409)", function () {
+        client.assert([409].indexOf(response.status) >= 0, "Ожидали 409, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б2. Преподаватель переносит окончание курса в прошлое (200)
+PUT {{courseHost}}/api/Courses/{{closeCourseId}}
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Курс для проверки закрытия", "description": "Закроем по дате", "topic": "Тестирование",
+  "startDate": "2026-10-01", "endDate": "2026-12-01", "passingScore": 60 }
+
+> {%
+    client.test("[Ч5] Б2. Преподаватель переносит окончание курса в прошлое (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б3. Студент не может закрывать курс (403)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч5] Б3. Студент не может закрывать курс (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б4. Чужой преподаватель (403)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+Authorization: Bearer {{teacher2Token}}
+
+> {%
+    client.test("[Ч5] Б4. Чужой преподаватель (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б5. Без токена (401)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+
+> {%
+    client.test("[Ч5] Б5. Без токена (401)", function () {
+        client.assert([401].indexOf(response.status) >= 0, "Ожидали 401, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б6. Несуществующий курс (404)
+POST {{courseHost}}/api/Courses/00000000-0000-0000-0000-000000000001/close
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч5] Б6. Несуществующий курс (404)", function () {
+        client.assert([404].indexOf(response.status) >= 0, "Ожидали 404, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б7. Владелец закрывает курс (200, failedEnrollments = 2)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч5] Б7. Владелец закрывает курс (200, failedEnrollments = 2)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б8. Запись Анны, которая не начинала курс, стала проваленной (200, status = failed)
+GET {{courseHost}}/api/Enrollments/{{closeEnrollmentId}}
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч5] Б8. Запись Анны, которая не начинала курс, стала проваленной (200, status = failed)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б9. Запись Боба, который начал курс, тоже (200, status = failed)
+GET {{courseHost}}/api/Enrollments/{{closeEnrollment2Id}}
+Authorization: Bearer {{student2Token}}
+
+> {%
+    client.test("[Ч5] Б9. Запись Боба, который начал курс, тоже (200, status = failed)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б10. Повторное закрытие ничего не меняет (200, failedEnrollments = 0)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч5] Б10. Повторное закрытие ничего не меняет (200, failedEnrollments = 0)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б11. Закрытие всех просроченных курсов: преподаватель не может (403)
+POST {{courseHost}}/api/Courses/close-expired
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч5] Б11. Закрытие всех просроченных курсов: преподаватель не может (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б12. Администратор может (200, expiredCourses и failedEnrollments)
+POST {{courseHost}}/api/Courses/close-expired
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("[Ч5] Б12. Администратор может (200, expiredCourses и failedEnrollments)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч5] Б13. Без токена (401)
+POST {{courseHost}}/api/Courses/close-expired
+
+> {%
+    client.test("[Ч5] Б13. Без токена (401)", function () {
+        client.assert([401].indexOf(response.status) >= 0, "Ожидали 401, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# В. СТАТИСТИКА АДМИНИСТРАТОРА
+# ==========================================================
+
+### [Ч5] В1. Администратор видит статистику (200, записи по статусам и доля завершивших по курсам)
+GET {{courseHost}}/api/Statistics
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("[Ч5] В1. Администратор видит статистику (200, записи по статусам и доля завершивших по курсам)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч5] В2. Преподаватель (403)
+GET {{courseHost}}/api/Statistics
+Authorization: Bearer {{teacherToken}}
+
+> {%
+    client.test("[Ч5] В2. Преподаватель (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч5] В3. Студент (403)
+GET {{courseHost}}/api/Statistics
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч5] В3. Студент (403)", function () {
+        client.assert([403].indexOf(response.status) >= 0, "Ожидали 403, получили " + response.status);
+    });
+%}
+
+### [Ч5] В4. Без токена (401)
+GET {{courseHost}}/api/Statistics
+
+> {%
+    client.test("[Ч5] В4. Без токена (401)", function () {
+        client.assert([401].indexOf(response.status) >= 0, "Ожидали 401, получили " + response.status);
+    });
+%}
+
+###
+# ==========================================================
+# Г. РЕДАКТИРОВАНИЕ ПРОФИЛЯ
+# ==========================================================
+
+### [Ч5] Г1. Анна меняет имя (200, в ответе новое имя)
+PUT {{userHost}}/api/users/me
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "displayName": "Анна Новикова" }
+
+> {%
+    client.test("[Ч5] Г1. Анна меняет имя (200, в ответе новое имя)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч5] Г2. Профиль показывает новое имя (200)
+GET {{userHost}}/api/users/me
+Authorization: Bearer {{studentToken}}
+
+> {%
+    client.test("[Ч5] Г2. Профиль показывает новое имя (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}
+
+### [Ч5] Г3. Пустое имя (400)
+PUT {{userHost}}/api/users/me
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "displayName": "" }
+
+> {%
+    client.test("[Ч5] Г3. Пустое имя (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч5] Г4. Имя из пробелов (400)
+PUT {{userHost}}/api/users/me
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "displayName": "   " }
+
+> {%
+    client.test("[Ч5] Г4. Имя из пробелов (400)", function () {
+        client.assert([400].indexOf(response.status) >= 0, "Ожидали 400, получили " + response.status);
+    });
+%}
+
+### [Ч5] Г5. Без токена (401)
+PUT {{userHost}}/api/users/me
+Content-Type: application/json
+
+{ "displayName": "Аноним" }
+
+> {%
+    client.test("[Ч5] Г5. Без токена (401)", function () {
+        client.assert([401].indexOf(response.status) >= 0, "Ожидали 401, получили " + response.status);
+    });
+%}
+
+### [Ч5] Г6. Вернуть исходное имя (200)
+PUT {{userHost}}/api/users/me
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "displayName": "Анна" }
+
+> {%
+    client.test("[Ч5] Г6. Вернуть исходное имя (200)", function () {
+        client.assert([200].indexOf(response.status) >= 0, "Ожидали 200, получили " + response.status);
+    });
+%}

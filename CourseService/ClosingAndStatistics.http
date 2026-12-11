@@ -1,0 +1,166 @@
+# Завершение курса по дате, статистика, редактирование профиля.
+# Токены берутся из SubmissionService.http (блок А). Сервисы пользователя и курса должны работать.
+
+@userHost = http://localhost:5113
+@courseHost = http://localhost:5112
+
+# ==========================================================
+# А. ПОДГОТОВКА: курс, две записи
+# ==========================================================
+
+### А1. Преподаватель создаёт курс, который ещё идёт (201)
+POST {{courseHost}}/api/Courses
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Курс для проверки закрытия", "description": "Закроем по дате", "topic": "Тестирование",
+  "startDate": "2026-12-01", "endDate": "2027-03-01", "passingScore": 60 }
+
+> {%
+    client.global.set("closeCourseId", response.body.id);
+%}
+
+### А2. Анна записывается (201, status = enrolled)
+POST {{courseHost}}/api/Enrollments
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "courseId": "{{closeCourseId}}" }
+
+> {%
+    client.global.set("closeEnrollmentId", response.body.id);
+%}
+
+### А3. Боб записывается (201)
+POST {{courseHost}}/api/Enrollments
+Content-Type: application/json
+Authorization: Bearer {{student2Token}}
+
+{ "courseId": "{{closeCourseId}}" }
+
+> {%
+    client.global.set("closeEnrollment2Id", response.body.id);
+%}
+
+### А4. Боб начинает курс (200, status = inProgress)
+POST {{courseHost}}/api/Enrollments/{{closeEnrollment2Id}}/start
+Authorization: Bearer {{student2Token}}
+
+# ==========================================================
+# Б. ЗАВЕРШЕНИЕ КУРСА ПО ДАТЕ
+# ==========================================================
+
+### Б1. Курс ещё идёт: закрыть нельзя (409)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+Authorization: Bearer {{teacherToken}}
+
+### Б2. Преподаватель переносит окончание курса в прошлое (200)
+PUT {{courseHost}}/api/Courses/{{closeCourseId}}
+Content-Type: application/json
+Authorization: Bearer {{teacherToken}}
+
+{ "title": "Курс для проверки закрытия", "description": "Закроем по дате", "topic": "Тестирование",
+  "startDate": "2026-10-01", "endDate": "2026-12-01", "passingScore": 60 }
+
+### Б3. Студент не может закрывать курс (403)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+Authorization: Bearer {{studentToken}}
+
+### Б4. Чужой преподаватель (403)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+Authorization: Bearer {{teacher2Token}}
+
+### Б5. Без токена (401)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+
+### Б6. Несуществующий курс (404)
+POST {{courseHost}}/api/Courses/00000000-0000-0000-0000-000000000001/close
+Authorization: Bearer {{teacherToken}}
+
+### Б7. Владелец закрывает курс (200, failedEnrollments = 2)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+Authorization: Bearer {{teacherToken}}
+
+### Б8. Запись Анны, которая не начинала курс, стала проваленной (200, status = failed)
+GET {{courseHost}}/api/Enrollments/{{closeEnrollmentId}}
+Authorization: Bearer {{studentToken}}
+
+### Б9. Запись Боба, который начал курс, тоже (200, status = failed)
+GET {{courseHost}}/api/Enrollments/{{closeEnrollment2Id}}
+Authorization: Bearer {{student2Token}}
+
+### Б10. Повторное закрытие ничего не меняет (200, failedEnrollments = 0)
+POST {{courseHost}}/api/Courses/{{closeCourseId}}/close
+Authorization: Bearer {{teacherToken}}
+
+### Б11. Закрытие всех просроченных курсов: преподаватель не может (403)
+POST {{courseHost}}/api/Courses/close-expired
+Authorization: Bearer {{teacherToken}}
+
+### Б12. Администратор может (200, expiredCourses и failedEnrollments)
+POST {{courseHost}}/api/Courses/close-expired
+Authorization: Bearer {{adminToken}}
+
+### Б13. Без токена (401)
+POST {{courseHost}}/api/Courses/close-expired
+
+# ==========================================================
+# В. СТАТИСТИКА АДМИНИСТРАТОРА
+# ==========================================================
+
+### В1. Администратор видит статистику (200, записи по статусам и доля завершивших по курсам)
+GET {{courseHost}}/api/Statistics
+Authorization: Bearer {{adminToken}}
+
+### В2. Преподаватель (403)
+GET {{courseHost}}/api/Statistics
+Authorization: Bearer {{teacherToken}}
+
+### В3. Студент (403)
+GET {{courseHost}}/api/Statistics
+Authorization: Bearer {{studentToken}}
+
+### В4. Без токена (401)
+GET {{courseHost}}/api/Statistics
+
+# ==========================================================
+# Г. РЕДАКТИРОВАНИЕ ПРОФИЛЯ
+# ==========================================================
+
+### Г1. Анна меняет имя (200, в ответе новое имя)
+PUT {{userHost}}/api/users/me
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "displayName": "Анна Новикова" }
+
+### Г2. Профиль показывает новое имя (200)
+GET {{userHost}}/api/users/me
+Authorization: Bearer {{studentToken}}
+
+### Г3. Пустое имя (400)
+PUT {{userHost}}/api/users/me
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "displayName": "" }
+
+### Г4. Имя из пробелов (400)
+PUT {{userHost}}/api/users/me
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "displayName": "   " }
+
+### Г5. Без токена (401)
+PUT {{userHost}}/api/users/me
+Content-Type: application/json
+
+{ "displayName": "Аноним" }
+
+### Г6. Вернуть исходное имя (200)
+PUT {{userHost}}/api/users/me
+Content-Type: application/json
+Authorization: Bearer {{studentToken}}
+
+{ "displayName": "Анна" }

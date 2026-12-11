@@ -23,4 +23,6 @@ public class EfUserRepository : IUserRepository
     {
         return _db.Users.FirstOrDefault(e => e.Id == id);
     }
+    
+    public void Save() => _db.SaveChanges();
 }
