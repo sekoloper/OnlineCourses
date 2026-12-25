@@ -4,7 +4,6 @@ namespace SubmissionService.Notifications;
 
 public interface INotificationClient
 {
-    // true, если Сервис уведомлений принял уведомление. Сбой не должен ломать основную операцию
     Task<bool> SendAsync(Guid userId, string type, Guid? relatedEntityId, string text, string accessToken);
 }
 

@@ -21,7 +21,6 @@ public class CertificatesController : ControllerBase
         _users = users;
     }
 
-    // Выдача удостоверения: вызывается Сервисом курса при завершении курса (токен преподавателя пересылается)
     [Authorize(Roles = "Teacher,Admin")]
     [HttpPost]
     public async Task<IActionResult> Issue(IssueCertificateRequest request)
@@ -29,7 +28,6 @@ public class CertificatesController : ControllerBase
         if (request.StudentId == Guid.Empty || request.CourseId == Guid.Empty)
             return BadRequest("Нужно указать studentId и courseId.");
 
-        // Повторный вызов безопасен: возвращаем уже выданное удостоверение
         var existing = _repo.Find(request.StudentId, request.CourseId);
         if (existing is not null)
             return Ok(ToResponse(existing));
@@ -55,7 +53,6 @@ public class CertificatesController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = certificate.Id }, ToResponse(certificate));
     }
 
-    // Мои удостоверения
     [Authorize(Roles = "Student")]
     [HttpGet]
     public IActionResult GetMine() =>
@@ -74,7 +71,6 @@ public class CertificatesController : ControllerBase
         return Ok(ToResponse(certificate));
     }
 
-    // Скачивание удостоверения текстовым файлом
     [Authorize]
     [HttpGet("{id:guid}/download")]
     public IActionResult Download(Guid id)
@@ -96,7 +92,6 @@ public class CertificatesController : ControllerBase
         return File(Encoding.UTF8.GetBytes(text), "text/plain; charset=utf-8", $"certificate-{certificate.Id}.txt");
     }
 
-    // Видеть удостоверение может его владелец и администратор
     private bool CanAccess(Certificate certificate) =>
         User.IsInRole("Admin") || certificate.StudentId == User.GetUserId();
 

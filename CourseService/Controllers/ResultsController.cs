@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CourseService.Controllers;
 
-// Сюда Сервис сдачи работ сообщает об оценке (токен преподавателя пересылается дальше)
 [ApiController]
 [Route("api/[controller]")]
 public class ResultsController : ControllerBase
@@ -66,7 +65,7 @@ public class ResultsController : ControllerBase
         return Ok(registration);
     }
 
-    // Курс уже завершён и сохранён. Сбой соседей только пишется в лог и завершение не отменяет
+    // Курс уже завершён и сохранён
     private async Task AnnounceCompletionAsync(Course course, Guid studentId, decimal finalGrade)
     {
         await _certification.IssueAsync(studentId, course.Id, course.Title, finalGrade, AccessToken);

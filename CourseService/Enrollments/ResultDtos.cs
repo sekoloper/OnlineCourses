@@ -12,10 +12,6 @@ public class RegisterResultRequest
     public decimal Grade { get; set; }
 }
 
-// Итог регистрации результата
-// AllAssignmentsGraded: оценены все задания курса
-// FinalGrade: итоговая оценка (считается, только когда оценены все задания)
-// Completed: курс завершён именно этим результатом
 public record ResultRegistration(
     decimal Grade,
     bool AllAssignmentsGraded,

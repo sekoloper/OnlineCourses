@@ -37,8 +37,6 @@ public class UsersControllerTests
         return user;
     }
 
-    // ---------- Register ----------
-
     [Test]
     public void Register_NewEmail_ReturnsCreatedWithStudentRole()
     {
@@ -120,9 +118,7 @@ public class UsersControllerTests
         // Assert
         Assert.That(typeof(UserResponse).GetProperty("PasswordHash"), Is.Null);
     }
-
-    // ---------- CreateTeacher ----------
-
+    
     [Test]
     public void CreateTeacher_ValidRequest_SavesUserWithTeacherRole()
     {
@@ -149,8 +145,6 @@ public class UsersControllerTests
         // Assert
         Assert.That(result, Is.TypeOf<ConflictObjectResult>());
     }
-
-    // ---------- Login ----------
 
     [Test]
     public void Login_CorrectPassword_ReturnsOkWithToken()
@@ -229,8 +223,6 @@ public class UsersControllerTests
         // Assert
         Assert.That(wrongPassword.Value, Is.EqualTo(unknownEmail.Value));
     }
-
-    // ---------- GetById ----------
 
     [Test]
     public void GetById_UnknownId_ReturnsNotFound()

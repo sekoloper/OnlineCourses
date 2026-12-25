@@ -13,7 +13,6 @@ public class SubmitRequest
 
 public class GradeRequest
 {
-    // typeof(decimal) с границами строкой: версия с int-границами округляла бы 100.4 до 100
     [Range(typeof(decimal), "0", "100")]
     public decimal Grade { get; set; }
 
@@ -21,7 +20,6 @@ public class GradeRequest
     public string? Comment { get; set; }
 }
 
-// То, что уходит клиенту
 public record SubmissionResponse(
     Guid Id,
     Guid CourseId,

@@ -13,7 +13,6 @@ public class NotificationsController : ControllerBase
 
     public NotificationsController(INotificationRepository repo) => _repo = repo;
 
-    // Создание уведомления: вызывается другими сервисами с токеном преподавателя или администратора
     [Authorize(Roles = "Teacher,Admin")]
     [HttpPost]
     public IActionResult Create(CreateNotificationRequest request)
@@ -36,7 +35,6 @@ public class NotificationsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = notification.Id }, ToResponse(notification));
     }
 
-    // Мои уведомления, новые сверху
     [Authorize]
     [HttpGet]
     public IActionResult GetMine([FromQuery] bool unreadOnly = false) =>
@@ -55,7 +53,6 @@ public class NotificationsController : ControllerBase
         return Ok(ToResponse(notification));
     }
 
-    // Отметить прочитанным можно только своё уведомление
     [Authorize]
     [HttpPost("{id:guid}/read")]
     public IActionResult MarkAsRead(Guid id)

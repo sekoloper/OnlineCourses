@@ -4,7 +4,6 @@ namespace CourseService.Integration;
 
 public interface INotificationClient
 {
-    // true, если уведомление принято. Сбой не должен отменять завершение курса
     Task<bool> SendAsync(Guid userId, string type, Guid? relatedEntityId, string text, string accessToken);
 }
 

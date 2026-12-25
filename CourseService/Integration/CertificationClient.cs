@@ -4,7 +4,6 @@ namespace CourseService.Integration;
 
 public interface ICertificationClient
 {
-    // true, если удостоверение выдано. Сбой не должен отменять завершение курса
     Task<bool> IssueAsync(Guid studentId, Guid courseId, string courseTitle, decimal finalGrade, string accessToken);
 }
 

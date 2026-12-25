@@ -8,7 +8,6 @@ public record ApiResult<T>(HttpStatusCode StatusCode, T? Value);
 
 public interface IUserClient
 {
-    // Получение имени пользователя для удостоверения
     Task<ApiResult<UserInfo>> GetUserAsync(Guid id);
 }
 

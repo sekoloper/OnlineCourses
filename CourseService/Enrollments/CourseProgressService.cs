@@ -2,8 +2,6 @@ using CourseService.Courses;
 
 namespace CourseService.Enrollments;
 
-// Принимает оценки за задания и сам определяет, когда курс завершён.
-// Итоговую оценку и перевод записи в «завершён» делает Facade (CourseCompletionFacade).
 public class CourseProgressService
 {
     private const string DefaultStrategy = "average";
@@ -35,17 +33,15 @@ public class CourseProgressService
 
         SaveResult(course.Id, studentId, assignmentId, grade);
 
-        // Первая оценённая работа означает, что студент приступил к курсу
         if (enrollment.Status == "enrolled")
         {
             enrollment.Start();
-            _enrollments.Save();   // если у тебя метод называется Save(), замени
+            _enrollments.Save();
         }
 
         var results = _results.GetByStudentAndCourse(studentId, course.Id);
         var allGraded = course.Assignments.All(a => results.Any(r => r.AssignmentId == a.Id));
 
-        // Курс завершается один раз: только если оценены все задания и запись ещё в процессе
         if (!allGraded || enrollment.Status != "inProgress")
             return new ResultRegistration(grade, allGraded, null, false, enrollment.Status);
 
@@ -55,7 +51,6 @@ public class CourseProgressService
         return new ResultRegistration(grade, true, evaluation.FinalGrade, evaluation.Passed, evaluation.Status);
     }
 
-    // Повторная оценка заменяет предыдущую
     private void SaveResult(Guid courseId, Guid studentId, Guid assignmentId, decimal grade)
     {
         var result = _results.Find(assignmentId, studentId);

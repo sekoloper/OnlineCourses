@@ -3,23 +3,18 @@ using System.Net.Http.Headers;
 
 namespace SubmissionService.Courses;
 
-// То, что Сервису сдачи работ нужно знать о курсе (остальные поля из ответа игнорируются)
 public record AssignmentInfo(Guid Id, string Title, string Description, DateOnly Deadline);
 
 public record CourseInfo(Guid Id, Guid? TeacherId);
 
-// Результат вызова соседнего сервиса: код ответа и данные (если запрос успешен)
 public record ApiResult<T>(HttpStatusCode StatusCode, T? Value);
 
 public interface ICourseClient
 {
-    // Доступно записанному студенту и преподавателю курса. Иначе приходит 403 или 404
     Task<ApiResult<List<AssignmentInfo>>> GetAssignmentsAsync(Guid courseId, string accessToken);
 
-    // Открыто всем, но владельца курса можно узнать из поля teacherId
     Task<ApiResult<CourseInfo>> GetCourseAsync(Guid courseId, string accessToken);
 
-    // Сообщает Сервису курса об оценке. true, если результат принят. Сбой не должен ломать оценку
     Task<bool> RegisterResultAsync(Guid courseId, Guid studentId, Guid assignmentId, decimal grade, string accessToken);
 }
 
@@ -71,7 +66,6 @@ public class CourseClient : ICourseClient
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
 
-            // Токен пользователя передаётся дальше: Сервис курса сам проверит права
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
             using var response = await _http.SendAsync(request);
@@ -83,7 +77,6 @@ public class CourseClient : ICourseClient
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            // Сосед недоступен: сообщаем об этом кодом 503, а не падаем
             return new ApiResult<T>(HttpStatusCode.ServiceUnavailable, default);
         }
     }

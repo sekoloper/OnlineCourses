@@ -12,7 +12,6 @@ builder.Services.AddDbContext<NotificationDbContext>(options =>
 
 builder.Services.AddScoped<INotificationRepository, EfNotificationRepository>();
 
-// Проверка токенов: настройки те же, что у остальных сервисов
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

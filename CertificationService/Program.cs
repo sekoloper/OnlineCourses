@@ -14,7 +14,6 @@ builder.Services.AddDbContext<CertificateDbContext>(options =>
 
 builder.Services.AddScoped<ICertificateRepository, EfCertificateRepository>();
 
-// Имя студента для удостоверения берётся из Сервиса пользователя
 builder.Services.AddHttpClient<IUserClient, UserClient>(client =>
     client.BaseAddress = new Uri(builder.Configuration["Services:UserService"]!));
 

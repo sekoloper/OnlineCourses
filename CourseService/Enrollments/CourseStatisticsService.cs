@@ -10,7 +10,6 @@ public record CourseStatistics(
 public record PlatformStatistics(
     int Courses, StatusCounts Enrollments, decimal CompletionRate, IReadOnlyList<CourseStatistics> ByCourse);
 
-// Статистика для администратора по данным Сервиса курса
 public class CourseStatisticsService
 {
     private readonly ICourseRepository _courses;
@@ -51,7 +50,6 @@ public class CourseStatisticsService
         enrollments.Count(e => e.Status == "completed"),
         enrollments.Count(e => e.Status == "failed"));
 
-    // Доля завершивших в процентах. Если записей нет, 0 (без деления на ноль)
     private static decimal Rate(int part, int whole) =>
         whole == 0 ? 0m : Math.Round(part * 100m / whole, 1);
 }

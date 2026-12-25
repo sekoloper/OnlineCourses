@@ -4,7 +4,7 @@ namespace CourseService.Enrollments;
 
 public record ClosingResult(int ExpiredCourses, int FailedEnrollments);
 
-// Завершение курсов по дате: записи, не дошедшие до результата к концу курса, получают статус «не пройден»
+// Завершение курсов по дате
 public class CourseClosingService
 {
     private readonly ICourseRepository _courses;
@@ -19,14 +19,12 @@ public class CourseClosingService
     // Закрывает один курс. Возвращает число записей, переведённых в «не пройден»
     public int CloseCourse(Course course, DateOnly today)
     {
-        // Курс, который заканчивается сегодня, ещё идёт (так же, как при записи на курс)
         if (course.EndDate >= today)
             throw new InvalidOperationException("Курс ещё не закончился.");
 
         var failed = 0;
         foreach (var enrollment in _enrollments.GetByCourse(course.Id))
         {
-            // Завершённые и уже проваленные записи не трогаем
             if (enrollment.Status is not ("enrolled" or "inProgress"))
                 continue;
 

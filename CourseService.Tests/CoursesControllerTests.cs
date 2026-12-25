@@ -66,8 +66,6 @@ public class CoursesControllerTests
         PassingScore = 60
     };
 
-    // ---------- GetById ----------
-
     [Test]
     public void GetById_CourseMissing_ReturnsNotFound()
     {
@@ -113,8 +111,6 @@ public class CoursesControllerTests
         // Assert
         Assert.That(((OkObjectResult)result).Value, Is.SameAs(course));
     }
-
-    // ---------- Delete ----------
 
     [Test]
     public void Delete_CourseMissing_ReturnsNotFound()
@@ -198,8 +194,6 @@ public class CoursesControllerTests
         // Assert
         Assert.That(result, Is.TypeOf<NoContentResult>());
     }
-
-    // ---------- Create ----------
 
     [Test]
     public async Task Create_TeacherRole_UsesOwnIdAndSkipsUserService()
@@ -294,7 +288,6 @@ public class CoursesControllerTests
     [Test]
     public async Task Create_AdminWithoutTeacher_CreatesCourseWithoutCallingUserService()
     {
-        // Граничный случай: преподаватель не указан
         // Arrange
         SetUser(Guid.NewGuid(), "Admin");
         _courses.Add(Arg.Any<Course>()).Returns(call => call.Arg<Course>());
@@ -328,7 +321,6 @@ public class CoursesControllerTests
     [Test]
     public async Task Create_EndDateEqualsStartDate_ReturnsCreated()
     {
-        // Граничное значение: однодневный курс допустим
         // Arrange
         SetUser(Guid.NewGuid(), "Teacher");
         _courses.Add(Arg.Any<Course>()).Returns(call => call.Arg<Course>());
@@ -341,8 +333,6 @@ public class CoursesControllerTests
         // Assert
         Assert.That(result, Is.TypeOf<CreatedAtActionResult>());
     }
-
-    // ---------- Update ----------
 
     [Test]
     public async Task Update_TeacherIsNotOwner_ReturnsForbidAndDoesNotSave()
@@ -359,8 +349,6 @@ public class CoursesControllerTests
         Assert.That(result, Is.TypeOf<ForbidResult>());
         _courses.DidNotReceive().Save();
     }
-
-    // ---------- AddMaterial (Factory Method) ----------
 
     [Test]
     public void AddMaterial_ValidVideo_AddsMaterialAndSaves()

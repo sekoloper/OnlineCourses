@@ -1,6 +1,5 @@
 namespace CourseService.Enrollments;
 
-// Фоновая задача: при старте и далее раз в час закрывает курсы, срок которых вышел
 public class CourseClosingWorker : BackgroundService
 {
     private readonly IServiceScopeFactory _scopes;
@@ -20,7 +19,6 @@ public class CourseClosingWorker : BackgroundService
         {
             try
             {
-                // Репозитории живут «на время запроса», поэтому для каждого прохода создаём свою область
                 using var scope = _scopes.CreateScope();
                 var closing = scope.ServiceProvider.GetRequiredService<CourseClosingService>();
 
@@ -32,7 +30,6 @@ public class CourseClosingWorker : BackgroundService
             }
             catch (Exception ex)
             {
-                // Сбой одной проверки не должен останавливать задачу
                 _logger.LogError(ex, "Не удалось закрыть курсы с истёкшим сроком");
             }
         }

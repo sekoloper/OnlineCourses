@@ -6,7 +6,7 @@ public class Submission
     public Guid CourseId { get; set; }
     public Guid AssignmentId { get; set; }
     public Guid StudentId { get; set; }
-    public string Content { get; set; } = string.Empty;   // текст решения, файлы позже
+    public string Content { get; set; } = string.Empty;
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
     public decimal? Grade { get; set; }
     public string? Comment { get; set; }

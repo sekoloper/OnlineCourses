@@ -21,7 +21,7 @@ public class CourseClosingController : ControllerBase
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
-    // Закрыть один курс вручную (преподаватель курса или администратор)
+    // Закрыть один курс вручную
     [Authorize(Roles = "Teacher,Admin")]
     [HttpPost("{id:guid}/close")]
     public IActionResult Close(Guid id)
@@ -44,7 +44,7 @@ public class CourseClosingController : ControllerBase
         }
     }
 
-    // Закрыть все курсы с истёкшим сроком (то же делает фоновая задача раз в час)
+    // Закрыть все курсы с истёкшим сроком
     [Authorize(Roles = "Admin")]
     [HttpPost("close-expired")]
     public IActionResult CloseExpired() => Ok(_closing.CloseExpiredCourses(Today));
