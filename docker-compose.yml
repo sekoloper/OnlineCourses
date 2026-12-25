@@ -1,0 +1,161 @@
+
+name: onlinecourses
+
+x-jwt: &jwt
+  Jwt__Key: ${JWT_KEY}
+  Jwt__Issuer: UserService
+  Jwt__Audience: OnlineCourses
+
+services:
+
+  user-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: users
+      POSTGRES_PASSWORD: users_pass
+      POSTGRES_DB: userdb
+    ports: ["5433:5432"]
+    volumes: ["user-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U users -d userdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  course-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: courses
+      POSTGRES_PASSWORD: courses_pass
+      POSTGRES_DB: coursedb
+    ports: ["5432:5432"]
+    volumes: ["course-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U courses -d coursedb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  submission-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: submissions
+      POSTGRES_PASSWORD: submissions_pass
+      POSTGRES_DB: submissiondb
+    ports: ["5434:5432"]
+    volumes: ["submission-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U submissions -d submissiondb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  notification-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: notifications
+      POSTGRES_PASSWORD: notifications_pass
+      POSTGRES_DB: notificationdb
+    ports: ["5435:5432"]
+    volumes: ["notification-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notifications -d notificationdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  certification-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: certificates
+      POSTGRES_PASSWORD: certificates_pass
+      POSTGRES_DB: certificatedb
+    ports: ["5436:5432"]
+    volumes: ["certification-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U certificates -d certificatedb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+
+  user-service:
+    build:
+      context: .
+      args:
+        SERVICE: UserService
+    ports: ["5113:8080"]
+    depends_on:
+      user-db:
+        condition: service_healthy
+    environment:
+      <<: *jwt
+      Jwt__ExpireMinutes: "60"
+      ConnectionStrings__UserDb: Host=user-db;Port=5432;Database=userdb;Username=users;Password=users_pass
+      Admin__Email: admin@example.com
+      Admin__Password: ${ADMIN_PASSWORD}
+
+  course-service:
+    build:
+      context: .
+      args:
+        SERVICE: CourseService
+    ports: ["5112:8080"]
+    depends_on:
+      course-db:
+        condition: service_healthy
+    environment:
+      <<: *jwt
+      ConnectionStrings__CourseDb: Host=course-db;Port=5432;Database=coursedb;Username=courses;Password=courses_pass
+      Services__UserService: http://user-service:8080/
+      Services__CertificationService: http://certification-service:8080/
+      Services__NotificationService: http://notification-service:8080/
+
+  submission-service:
+    build:
+      context: .
+      args:
+        SERVICE: SubmissionService
+    ports: ["5114:8080"]
+    depends_on:
+      submission-db:
+        condition: service_healthy
+    environment:
+      <<: *jwt
+      ConnectionStrings__SubmissionDb: Host=submission-db;Port=5432;Database=submissiondb;Username=submissions;Password=submissions_pass
+      Services__CourseService: http://course-service:8080/
+      Services__NotificationService: http://notification-service:8080/
+
+  notification-service:
+    build:
+      context: .
+      args:
+        SERVICE: NotificationService
+    ports: ["5115:8080"]
+    depends_on:
+      notification-db:
+        condition: service_healthy
+    environment:
+      <<: *jwt
+      ConnectionStrings__NotificationDb: Host=notification-db;Port=5432;Database=notificationdb;Username=notifications;Password=notifications_pass
+
+  certification-service:
+    build:
+      context: .
+      args:
+        SERVICE: CertificationService
+    ports: ["5116:8080"]
+    depends_on:
+      certification-db:
+        condition: service_healthy
+    environment:
+      <<: *jwt
+      ConnectionStrings__CertificateDb: Host=certification-db;Port=5432;Database=certificatedb;Username=certificates;Password=certificates_pass
+      Services__UserService: http://user-service:8080/
+
+volumes:
+  user-data:
+  course-data:
+  submission-data:
+  notification-data:
+  certification-data:
